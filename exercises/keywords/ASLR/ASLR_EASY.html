@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../../../assets/img/logo.png" type="image/png">
+<title>Address Space Layout Randomization (ASLR) — EASY practice exam</title>
+<script>
+/* Buffer handshake messages that arrive before the engine script is parsed,
+   so an early CYBERPULSE_INIT / CYBERMASTERY_INIT from the site is never lost. */
+window.__cmMsgBuffer = window.__cmMsgBuffer || [];
+window.addEventListener('message', function(event){
+  if(event.data && (event.data.type === 'CYBERPULSE_INIT' || event.data.type === 'CYBERMASTERY_INIT')){
+    window.__cmMsgBuffer.push(event);
+  }
+});
+</script>
+<script type="application/json" id="cm-exercise-meta">
+{
+  "topicId": "address-space-layout-randomization-aslr",
+  "batch": 1,
+  "title": "Address Space Layout Randomization (ASLR) — EASY",
+  "difficulty": "easy",
+  "questionCount": 15,
+  "estimatedMinutes": 30,
+  "passMark": 70
+}
+</script>
+<style>
+:root{
+  --bg:#0b1220; --panel:#101a2c; --panel2:#0d1526; --ink:#e6edf7; --muted:#9fb0c7;
+  --blue:#4da3ff; --amber:#ffb347; --green:#38d18b; --red:#ff5c6c; --grey:#8a97ab;
+  --orange:#ff8a3d; --line:#24344d; --mono:'Courier New',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding:14px 16px 60px}
+h1{font-size:clamp(1.3rem,4vw,1.9rem);margin:.2em 0 .5em}
+h2{font-size:clamp(1.1rem,3.2vw,1.4rem);margin:.4em 0 .3em}
+h3{font-size:1.05rem;margin:.5em 0 .3em}
+button{font:inherit;min-height:44px;border-radius:9px;border:1px solid var(--line);background:#16233b;color:var(--ink);padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select{font:inherit;background:#0a1424;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--line);font-size:.8rem;color:var(--muted)}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;letter-spacing:.4px}
+.badge.easy{background:#123a2a;color:var(--green);border:1px solid var(--green)}
+.badge.medium{background:#3a2c10;color:var(--amber);border:1px solid var(--amber)}
+.badge.hard{background:#3a1e10;color:var(--orange);border:1px solid var(--orange)}
+.badge.extremely-hard{background:#3a1015;color:var(--red);border:1px solid var(--red)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.intro-panel{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:12px;padding:14px 16px;margin:12px 0}
+.intro-panel.warn{border-left-color:var(--amber)}
+.intro-panel.good{border-left-color:var(--green)}
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.theme-grid .t{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.theme-grid .t b{color:var(--blue)}
+.theme-grid .t ul{margin:.3em 0 0 1.1em;padding:0;color:var(--muted);font-size:.92rem}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.primary{background:#1d4ed8;border-color:#1d4ed8;font-weight:700}
+.primary:hover{background:#2563eb}
+/* Exam header */
+#exam-header{position:sticky;top:0;z-index:30;background:rgba(11,18,32,.96);border-bottom:1px solid var(--line);padding:8px 0}
+.hbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.hbar .spacer{flex:1}
+.hstat{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:.92rem;white-space:nowrap}
+.hstat b{color:var(--blue)}
+#timer-mode{display:block;font-size:.75rem;color:var(--muted)}
+#timer-mode.run{color:var(--green)}
+#timer-mode.pause-manual{color:var(--amber)}
+#timer-mode.pause-check{color:var(--amber)}
+.timer-low{color:var(--red)!important;border-color:var(--red)!important}
+#progresswrap{height:6px;background:#0a1424;border-radius:99px;overflow:hidden;margin-top:8px}
+#progressbar{height:100%;width:0%;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .4s}
+/* Blocks */
+.blk{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 14px;margin:14px 0}
+.blk.scenario{border-left:6px solid var(--blue);background:#0e1830}
+.blk.question{border-left:6px solid var(--amber);background:#1a1608}
+.blk.answer{border-left:6px solid var(--green);background:#0c1d18}
+.blkhead{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:1px;margin-bottom:8px}
+.blkhead .ico{font-size:1.1rem}
+.blk.scenario .blkhead{color:var(--blue)}
+.blk.question .blkhead{color:var(--amber)}
+.blk.answer .blkhead{color:var(--green)}
+.qtext{font-weight:700;font-size:1.05rem}
+summary.collapsetitle{cursor:pointer;font-weight:700;color:var(--blue);padding:6px 0;min-height:44px}
+summary.collapsetitle .sumline{color:var(--muted);font-weight:400;font-size:.9rem}
+.artefact{border:1px dashed var(--line);border-radius:10px;background:#0a1424;padding:10px 12px;margin:10px 0}
+.artefact .alabel{font-size:.8rem;font-weight:700;color:var(--blue);letter-spacing:.5px;margin-bottom:6px}
+/* code / logs */
+pre.mono{font-family:var(--mono);font-size:14px;background:#081020;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;margin:8px 0;line-height:1.5}
+pre.mono .c-addr{color:#7fd6ff}
+pre.mono .c-num{color:#ffd479}
+pre.mono .c-kw{color:#ff9ecb}
+pre.mono .c-str{color:#8fe3a2}
+pre.mono .c-com{color:#7c8aa0;font-style:italic}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.copybtn{font-size:.8rem;padding:4px 10px;min-height:34px}
+/* options */
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:#101c30;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+.opt .lab{font-weight:800;color:var(--blue);min-width:1.6em}
+.opt[aria-pressed="true"],.opt.selected{border-color:var(--green);background:#0f2b22;box-shadow:inset 0 0 0 1px var(--green)}
+.opt:hover{border-color:var(--green)}
+.opt .tick{margin-left:auto;color:var(--muted);font-weight:700}
+.multinote{color:var(--amber);font-weight:700;font-size:.9rem;margin:4px 0 8px}
+/* buckets */
+.bank,.zone{background:#0d1a2e;border:1px solid var(--line);border-radius:10px;padding:10px;min-height:56px}
+.zonewrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+.zonetitle{font-weight:700;color:var(--blue);margin-bottom:6px}
+.item{display:inline-block;background:#16233b;border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:4px;min-height:44px;text-align:left}
+.item.picked{outline:3px solid var(--amber);border-color:var(--amber)}
+.item.placed{background:#0f2b22;border-color:var(--green)}
+.banktitle{font-weight:700;color:var(--muted);margin-bottom:6px}
+/* order / rank */
+.ordrow{display:flex;align-items:center;gap:8px;background:#101c30;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
+.ordrow .pos{font-weight:800;color:var(--amber);min-width:2em}
+.ordrow .otext{flex:1}
+.arrowbtns{display:flex;gap:6px}
+.arrowbtns button{min-height:40px;min-width:44px;padding:4px 8px}
+/* match */
+.matchgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.matchgrid{grid-template-columns:1fr}}
+.mcol .mitem{display:block;width:100%;text-align:left;margin:6px 0}
+.mitem .pbadge{display:inline-block;background:var(--amber);color:#1a1206;border-radius:999px;font-size:.75rem;font-weight:800;padding:1px 8px;margin-right:6px}
+.mitem.picked{outline:3px solid var(--amber)}
+.mitem.paired{border-color:var(--green)}
+/* fitb */
+.fitb{background:#0d1a2e;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:1.02rem}
+.fitb select{max-width:220px;margin:0 4px;display:inline-block}
+.banknote{color:var(--muted);font-size:.85rem;margin-top:8px}
+/* terminal */
+.term{background:#050a14;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:var(--mono);font-size:14px}
+.tscroll{max-height:260px;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+.tscroll .tp{color:var(--green)}
+.tscroll .techo{color:var(--ink)}
+.tscroll .tout{color:#bcd3ee}
+.tscroll .terr{color:var(--red)}
+.tline{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.tline .tprompt{color:var(--green);font-family:var(--mono)}
+.tline input{flex:1;min-width:180px;font-family:var(--mono)}
+.tpanel{background:#0d1a2e;border:1px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.tpanel .plabel{color:var(--amber);font-weight:700;font-size:.85rem;margin-bottom:6px}
+.subtimer{display:inline-block;background:#3a1015;border:1px solid var(--red);color:var(--red);border-radius:9px;padding:6px 10px;font-weight:700;margin:6px 0}
+/* clickline */
+.clicklines{font-family:var(--mono);font-size:14px;background:#081020;border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto}
+.cl{display:block;width:100%;text-align:left;background:none;border:none;border-left:4px solid transparent;border-radius:0;padding:3px 8px;font-family:var(--mono);font-size:14px;min-height:40px;color:var(--ink);white-space:pre}
+.cl:hover{background:#12203a}
+.cl.selected{border-left-color:var(--green);background:#0f2b22}
+.cl.opt-correct{border-left-color:var(--green);background:#0f2b22}
+.cl.opt-wrong{border-left-color:var(--red);background:#1a0c10}
+/* post-check tinting of locked widgets */
+.opt.opt-correct{border-color:var(--green);background:#0f2b22}
+.opt.opt-wrong{border-color:var(--red);background:#1a0c10}
+select.sel-ok{border-color:var(--green);background:#0f2b22}
+select.sel-bad{border-color:var(--red);background:#1a0c10}
+/* feedback list markers */
+.li-right .limark{color:var(--green);font-weight:800}
+.li-wrong .limark{color:var(--red);font-weight:800}
+.li-missed .limark{color:var(--amber);font-weight:800}
+/* navigator panel */
+#nav-panel{background:var(--panel2);border-bottom:1px solid var(--line);padding:10px 12px}
+.navtheme{display:flex;align-items:center;gap:10px;margin:6px 0}
+.navtheme .nt-name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.9rem;color:var(--muted)}
+.navtheme .nt-count{font-weight:700;font-size:.85rem;white-space:nowrap}
+.navtheme .nt-bar{width:90px;height:8px;background:#0a1424;border-radius:99px;overflow:hidden;flex:none}
+.navtheme .nt-bar span{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--green))}
+.navchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chipbtn{min-width:44px;min-height:44px;padding:4px 6px;font-weight:700;border-radius:8px}
+.chipbtn.cur{outline:3px solid var(--blue);outline-offset:1px}
+.chipbtn.ans{border-color:var(--green);color:var(--green)}
+.chipbtn.skip{border-color:var(--amber);color:var(--amber)}
+.chipbtn.un{color:var(--muted)}
+.navtitle{font-weight:700;color:var(--blue);font-size:.85rem;margin:4px 0 2px}
+/* branch */
+.stepchip{display:inline-block;background:#1d4ed8;border-radius:999px;padding:3px 12px;font-weight:800;font-size:.85rem;margin:4px 0}
+.stepq{font-weight:700;margin:6px 0}
+/* log viewer */
+.logtool{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.logarea{font-family:var(--mono);font-size:14px;background:#081020;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:280px;overflow-y:auto}
+.logarea .ll{white-space:pre-wrap;word-break:break-word;padding:1px 0}
+/* triage */
+.alertcard{background:#0d1a2e;border:1px solid var(--line);border-left:5px solid var(--orange);border-radius:10px;padding:10px 12px;margin:10px 0}
+.alertcard .atitle{font-weight:800;color:var(--orange)}
+.alertcard .aopts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.aopt{text-align:left}
+.aopt[aria-pressed="true"]{border-color:var(--green);background:#0f2b22}
+/* feedback */
+.feedback{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0}
+.feedback.correct{border-left:6px solid var(--green);background:#0c1d18}
+.feedback.partial{border-left:6px solid var(--amber);background:#1a1608}
+.feedback.wrong{border-left:6px solid var(--red);background:#1a0c10}
+.feedback.skipped{border-left:6px solid var(--grey);background:#121a26}
+.fbhead{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.05rem;letter-spacing:.5px}
+.feedback.correct .fbhead{color:var(--green)}
+.feedback.partial .fbhead{color:var(--amber)}
+.feedback.wrong .fbhead{color:var(--red)}
+.feedback.skipped .fbhead{color:var(--grey)}
+.fbsec{margin:8px 0 2px;font-weight:700}
+.fbsec.right{color:var(--green)}
+.fbsec.wrong{color:var(--red)}
+.fbsec.missed{color:var(--amber)}
+.fblist{margin:2px 0 6px 1.1em;padding:0}
+.fblist li{margin:3px 0}
+.ptsline{font-weight:700;margin:6px 0}
+.encourage{color:var(--muted);font-style:italic}
+.canon{position:relative}
+/* nav */
+.navrow{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+/* results */
+.resgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.resbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center}
+.resbox .num{font-size:1.5rem;font-weight:800}
+.resbox.full .num{color:var(--green)}
+.resbox.partial .num{color:var(--amber)}
+.resbox.zero .num{color:var(--red)}
+.resbox.skips .num{color:var(--grey)}
+.verdict{border-radius:12px;padding:16px;text-align:center;margin:12px 0;border:2px solid}
+.verdict.pass{border-color:var(--green);background:#0c1d18}
+.verdict.fail{border-color:var(--red);background:#1a0c10}
+.verdict .big{font-size:clamp(1.6rem,6vw,2.4rem);font-weight:900}
+.reportcard{border:1px solid var(--line);border-left:6px solid var(--grey);border-radius:10px;background:var(--panel);padding:10px 14px;margin:10px 0}
+.reportcard.ok{border-left-color:var(--green)}
+.reportcard.mid{border-left-color:var(--amber)}
+.reportcard.bad{border-left-color:var(--red)}
+.reportcard.na{border-left-color:var(--grey)}
+.rchead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.statuschip{font-size:.8rem;font-weight:800;border-radius:999px;padding:2px 10px;border:1px solid}
+.statuschip.ok{color:var(--green);border-color:var(--green)}
+.statuschip.mid{color:var(--amber);border-color:var(--amber)}
+.statuschip.bad{color:var(--red);border-color:var(--red)}
+.statuschip.na{color:var(--grey);border-color:var(--grey)}
+/* pause overlay */
+#pause-overlay{position:fixed;inset:0;background:rgba(5,8,15,.97);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+#pause-overlay .inner{max-width:520px;text-align:center}
+.hidden{display:none!important}
+.blurred{filter:blur(14px);pointer-events:none;user-select:none}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d4ed8;color:#fff;border-radius:10px;padding:10px 18px;z-index:120;max-width:90vw}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+ul.tight{margin:.3em 0 .3em 1.2em;padding:0}
+ul.tight li{margin:4px 0}
+.kwline{margin:6px 0}
+@media (prefers-reduced-motion: reduce){
+  *{transition:none!important;animation:none!important}
+}
+@media (max-width:640px){
+  .wrap{padding:10px 10px 40px}
+  .hbar{gap:6px}
+  .hstat{font-size:.82rem;padding:5px 8px;white-space:normal;overflow-wrap:anywhere;min-width:0}
+  .hbar button{padding:6px 10px;min-height:44px}
+  .fitb select{max-width:150px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ============ INTRO SCREEN ============ -->
+<section id="screen-intro">
+  <div class="hbar" style="margin-bottom:6px">
+    <span class="hstat">Topic: <b>Address Space Layout Randomization (ASLR)</b></span>
+    <span class="badge sev-easy" id="intro-badge">EASY</span>
+    <span class="hstat">Tier 1 of 4</span>
+  </div>
+  <h1>Address Space Layout Randomization (ASLR)</h1>
+  
+<div class="intro-panel">
+<h2>🟢 This tier: EASY — what that means</h2>
+<p>This is the foundation tier. Every exercise tests <b>one idea</b> with a short scenario (one log line, one ticket, one config line). You are guided: the exercise tells you what to look at. Wrong answers are wrong for obvious reasons once you know the concept. If you are new to ASLR, start here. Exercise types you will meet: multiple choice, drag-and-drop labelling, matching, a policy sentence to complete, "spot the mistake" on a config file, a priority ordering, a small alert triage, and <b>two guided terminal exercises</b> where you are told exactly which command shape to type.</p>
+</div>
+
+<div class="intro-panel">
+<h2>📖 What is Address Space Layout Randomization (ASLR)?</h2>
+<p><b>Address Space Layout Randomization (ASLR)</b> is a protection that the operating system gives to every program. Imagine a town where every house moves to a new, random street address every morning. A thief with yesterday's map cannot find the house. ASLR does the same thing to computer memory.</p>
+<p>When a program starts, the operating system places the program's memory areas at random addresses. The areas are: the <b>stack</b> (a scratch area for local variables and return addresses), the <b>heap</b> (memory the program asks for while running), the <b>shared libraries</b> (ready-made code like libc on Linux or DLL files on Windows), and — if the program was built as a <b>PIE</b> (Position Independent Executable, a program built so it can be placed anywhere) — the program itself. Every new run of the program gets new addresses.</p>
+<p><b>Why does this matter to you?</b> A classic attack is a <b>buffer overflow</b>: an attacker sends too much data and overwrites a return address, so the program jumps to attacker-chosen code. That attack needs to know where things live in memory. With ASLR the attacker cannot know the addresses, so the exploit usually just crashes the program. Remember: ASLR does not repair the bug. It makes the bug much harder to use.</p>
+<h3>Where you will meet ASLR in real work</h3>
+<ul class="tight">
+<li><b>SOC analysts</b> read crash logs. Many crashes at <i>changing</i> addresses often mean ASLR is breaking a replayed exploit. The <i>same</i> address in every crash is a red flag that ASLR is off.</li>
+<li><b>Incident responders</b> preserve memory-layout evidence (for example the file /proc/PID/maps). They never change kernel randomization settings on a live system, because that changes or destroys evidence.</li>
+<li><b>Pentesters and red teamers</b> test it. They check whether binaries are PIE, hunt for <b>info leaks</b> (bugs that print a real address), and use code-reuse tricks like <b>ROP</b> (Return-Oriented Programming) that need a leaked address first.</li>
+<li><b>Vulnerability managers and GRC analysts</b> track ASLR in hardening baselines: kernel.randomize_va_space = 2 on Linux, /DYNAMICBASE and /HIGHENTROPYVA on Windows builds. They raise findings when it is missing and manage time-bound exceptions with compensating controls.</li>
+<li><b>Secure engineers and DevOps</b> compile with PIE on Linux and with /DYNAMICBASE on Windows, keep randomization on inside containers (containers share the host kernel, so one kernel setting covers them all), and tune entropy with settings like vm.mmap_rnd_bits.</li>
+</ul>
+<h3>Tools and documents you will use</h3>
+<p>On Linux: <b>sysctl</b> and /proc files to read kernel settings; <b>checksec</b>, <b>file</b> and <b>readelf</b> to inspect a binary. On Windows: crash dumps, Event Viewer, and <b>Exploit Protection</b> settings. In reports: findings, risk ratings, and exception requests. The risks ASLR addresses are memory-corruption attacks: buffer overflows, use-after-free, and format-string bugs. It works best as a pair with <b>DEP/NX</b> (blocks running code in data areas), <b>stack canaries</b> (detect overwrites) and <b>Control Flow Guard</b>. One control alone is never enough.</p>
+</div>
+
+<div class="intro-panel">
+<h2>🔑 Keywords covered (grouped by theme)</h2>
+<p class="muted small">Every concept below appears in at least one exercise in this exam. The four tier files of this topic share the same concept map, but every file asks different exercises about it.</p>
+<div class="theme-grid">
+<div class="t"><b>Memory Layout &amp; Exploitation Basics</b><ul>
+<li>stack, heap, program code segment</li><li>shared libraries (libc / DLLs)</li><li>base addresses &amp; load addresses</li><li>buffer overflow &amp; return-address overwrite</li><li>entropy (how many layouts an attacker must guess)</li></ul></div>
+<div class="t"><b>ASLR Mechanics &amp; OS Controls</b><ul>
+<li>kernel.randomize_va_space = 0 / 1 / 2</li><li>vm.mmap_rnd_bits (entropy tuning)</li><li>PIE vs non-PIE (ET_DYN vs ET_EXEC)</li><li>Windows /DYNAMICBASE, /HIGHENTROPYVA</li><li>Mandatory ASLR &amp; Exploit Protection</li><li>containers share the host kernel</li></ul></div>
+<div class="t"><b>Bypass Techniques</b><ul>
+<li>info leaks / memory disclosure</li><li>brute force when entropy is small</li><li>heap spray &amp; heap grooming</li><li>partial overwrite</li><li>ret2libc and ROP</li><li>per-process opt-outs (setarch -R, gdb disable-randomization)</li></ul></div>
+<div class="t"><b>Detection, Hardening &amp; GRC</b><ul>
+<li>crash analytics (dmesg, WER)</li><li>checksec / file / readelf / ldd</li><li>hardening baselines &amp; scans</li><li>risk ranking &amp; findings</li><li>exceptions &amp; compensating controls</li><li>paired mitigations: DEP/NX, canaries, CFG</li></ul></div>
+</div>
+</div>
+
+<div class="intro-panel good">
+<h2>🧮 How scoring works (please read)</h2>
+<ul class="tight">
+<li>Every exercise is worth <b>100 points</b>. The pass mark is <b>70%</b>.</li>
+<li><b>Multi-answer exercises give partial credit.</b> If an exercise has several correct parts, the rule is: correct picks minus wrong picks, divided by all correct parts, times 100. In plain words: <i>if you find some of the correct answers, you get some of the points — but every wrong pick cancels one right pick.</i> Finding all correct parts and touching no distractor gives the full 100.</li>
+<li><b>Hint:</b> one hint per exercise, costs 10% of <i>that exercise's</i> points (100 becomes 90; partial credit is applied first, then the 10% comes off). The hint is a nudge, not the answer. The timer keeps running when you use a hint.</li>
+<li><b>Skip:</b> every exercise has a Skip button. Skipped exercises go to a "Skipped" pool and you can return to them as many times as you want while the timer runs. If you submit with skipped exercises still unanswered, they are <b>excluded</b>: no points earned, no penalty, and they do not count in the total. Skipping is free.</li>
+<li>The live score in the header shows points earned / points possible over <b>answered exercises only</b>.</li>
+</ul>
+</div>
+
+<div class="intro-panel warn">
+<h2>⏱ How the timer works</h2>
+<ul class="tight">
+<li>This exam has <b>one timer: 30 minutes</b> for the whole exam. The timer is calibrated to this file's difficulty tier.</li>
+<li><b>Manual pause:</b> press the ⏸ Pause button when you need a break. The exercise is hidden while you pause, so you cannot read it and think for free. Press Resume to continue where you stopped.</li>
+<li><b>Auto-pause on Check:</b> when you press ✓ Check to grade your answer, the timer stops automatically so you can read the explanation for free. Nothing is hidden — the exercise, your answer and the feedback stay readable.</li>
+<li>The timer starts again the moment you press <b>Next</b>. If you stay on the feedback screen forever, the timer stays stopped. That is intended.</li>
+<li>Using a hint does <b>not</b> pause the timer. Pressing Skip does <b>not</b> pause the timer.</li>
+<li>When the timer reaches 0:00 the exam ends and your answered exercises are scored; unanswered ones are excluded.</li>
+</ul>
+</div>
+
+<div class="intro-panel">
+<h2>🧭 How the exam flows</h2>
+<ul class="tight">
+<li>One exercise at a time. Each has three blocks, always in the same order: <b>SCENARIO</b> (the context), <b>QUESTION</b> (one clear instruction), <b>YOUR ANSWER</b> (the interactive widget).</li>
+<li>Press <b>✓ Check</b> to grade. Press <b>Next ▶</b> to move on (this also restarts the timer after the auto-pause).</li>
+<li>In the EXTREMELY HARD tier, long scenarios are collapsible — click the scenario header to fold it away after reading; the one-line summary stays visible.</li>
+<li>Use <b>Skipped (n)</b> in the header any time to review skipped exercises.</li>
+<li>At the end you get a full report: every exercise, its correct answer, the reasoning, and what to study next. On a pass (70%) you get a certificate-style panel; otherwise you retake, and everything is shuffled again.</li>
+</ul>
+</div>
+
+  <div class="btnrow">
+    <button class="primary" id="btn-start">Start the exam ▶</button>
+  </div>
+</section>
+
+<!-- ============ EXAM SCREEN ============ -->
+<section id="screen-exam" class="hidden">
+  <header id="exam-header">
+    <div class="hbar">
+      <span class="hstat" id="h-count">Exercise 1 of 15</span>
+      <span class="badge sev-easy">EASY</span>
+      <span class="hstat" id="h-timer"><b id="h-time">--:--</b><span id="timer-mode">▶ running</span></span>
+      <span class="hstat">Score: <b id="h-score">0 / 0</b></span>
+      <span class="spacer"></span>
+      <button id="btn-hint" title="Get a hint (costs 10 percent of this exercise)">💡 Hint</button>
+      <button id="btn-pause" title="Take a break — the exercise is hidden until you resume">⏸ Pause</button>
+      <button id="btn-skip" title="Skip this exercise — answer it later">Skip ⏭</button>
+      <button id="btn-pool" title="Revise skipped exercises — return to them and answer">Revise (<span id="h-skipcount">0</span>)</button>
+      <button id="btn-nav" aria-expanded="false" aria-controls="nav-panel" title="Open the question navigator with per-theme progress">🗂 Navigator</button>
+    </div>
+    <div id="progresswrap"><div id="progressbar"></div></div>
+    <div id="nav-panel" class="hidden">
+      <div class="navtitle">Per-theme progress (answered of total)</div>
+      <div id="nav-themes"></div>
+      <div class="navtitle">Question navigator — click a number to jump (skipped = amber, answered = green)</div>
+      <div class="navchips" id="nav-chips"></div>
+    </div>
+  </header>
+  <main id="exercise-area" aria-live="polite">
+    <div class="blk scenario" id="blk-scenario">
+      <div class="blkhead"><span class="ico">🧾</span> SCENARIO</div>
+      <div id="scenario-body"></div>
+    </div>
+    <div class="blk question" id="blk-question">
+      <div class="blkhead"><span class="ico">❓</span> QUESTION</div>
+      <div class="qtext" id="question-text"></div>
+    </div>
+    <div class="blk answer" id="blk-answer">
+      <div class="blkhead"><span class="ico">✍️</span> YOUR ANSWER</div>
+      <div id="answer-widget"></div>
+    </div>
+    <div id="fb-holder"></div>
+    <div class="navrow" id="navrow">
+      <button class="primary" id="btn-check">✓ Check</button>
+      <button id="btn-next" class="hidden">Next exercise ▶</button>
+    </div>
+  </main>
+</section>
+
+<!-- ============ REVIEW SKIPPED SCREEN ============ -->
+<section id="screen-review" class="hidden">
+  <h1>Review skipped exercises</h1>
+  <p class="muted">The timer is still running. You can return to any skipped exercise and answer it, as many times as you need, until the timer ends or you submit. If you submit while exercises are still unanswered, they are excluded from your score (they add no points and no penalty).</p>
+  <div id="review-warning" class="feedback wrong hidden" role="alert"></div>
+  <div id="review-list"></div>
+  <div class="btnrow">
+    <button id="btn-review-submit" class="primary">Submit the exam now</button>
+    <button id="btn-review-back">Back to the current exercise</button>
+  </div>
+</section>
+
+<!-- ============ RESULTS SCREEN ============ -->
+<section id="screen-results" class="hidden">
+  <h1>Results — EASY</h1>
+  <div id="results-body"></div>
+  <div class="btnrow">
+    <button id="btn-retake" class="primary">Retake exam ↻</button>
+  </div>
+</section>
+
+</div>
+
+<div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Exam paused">
+  <div class="inner card">
+    <h2>⏸ Paused by you</h2>
+    <p class="muted">The exercise is hidden while you pause, so you cannot read it and think for free. The timer is stopped.</p>
+    <button class="primary" id="btn-resume">▶ Resume</button>
+  </div>
+</div>
+
+<div id="toast-holder"></div>
+
+<script>
+window.EXAM = {"topicId": "address-space-layout-randomization-aslr", "batch": 1, "level": "EASY", "timerSeconds": 1800, "passMark": 70, "collapsible": false, "data": [{"id": "E1", "theme": "Memory Layout & Exploitation Basics", "kind": "choice", "multi": false, "summary": "What ASLR actually changes", "scenario": [{"label": "Team chat — Monday stand-up", "text": "<p>A new colleague writes in the team chat: <i>“I keep hearing about ASLR. In one sentence — what does it change?”</i></p>"}], "question": "Which sentence describes what ASLR changes?", "options": ["It moves memory areas to new places on every run of a program.", "It encrypts all data that is stored in a program's memory.", "It blocks every buffer overflow attack before it can happen.", "It deletes memory that the program no longer needs at runtime."], "correct": [0], "optExpl": ["Correct — ASLR re-places memory areas at random addresses on every run.", "Wrong: ASLR moves areas; it does not encrypt or hide their content.", "Wrong: ASLR does not stop the bug itself; it makes the bug far harder to exploit.", "Wrong: removing unused memory is garbage collection, not ASLR."], "explainCorrect": "ASLR stands for Address Space Layout Randomization. The operating system puts the stack, the heap, the libraries and (for PIE programs) the program itself at different addresses every time the program runs. An attacker cannot know the addresses in advance, so a hardcoded exploit fails. Nothing is encrypted, and the bug itself still exists.", "study": "Read the intro panel again: the word “randomization” is about placement, not about encryption.", "hint": "This is about the idea of moving things to new places — not hiding, blocking or deleting them."}, {"id": "E2", "theme": "Memory Layout & Exploitation Basics", "kind": "buckets", "multi": true, "summary": "Label the four areas of a program's memory", "scenario": [{"label": "Memory map — one running program", "code": "high addresses\n+------------------+\n|  area ?          |   local variables and return addresses\n+------------------+\n|  area ?          |   shared code, e.g. libc\n+------------------+\n|  area ?          |   memory requested at runtime (malloc)\n+------------------+\n|  area ?          |   the program's own instructions\n+------------------+\nlow addresses"}, {"label": "Lead's note", "text": "<p>“Before we talk about ASLR you must know the four areas. Each area has one job. Drag each name to the slot that describes its job.”</p>"}], "question": "Drag each memory-area name onto the slot that matches its job.", "zones": ["Local variables and return addresses", "Shared code such as libc", "Memory requested at runtime", "The program's own instructions"], "items": [{"t": "Stack", "z": 0, "why": "The stack holds local variables and the return addresses that buffer overflows abuse."}, {"t": "Shared libraries", "z": 1, "why": "Libraries (like libc) are shared code files loaded into the process."}, {"t": "Heap", "z": 2, "why": "The heap is memory the program asks for while it runs."}, {"t": "Program code", "z": 3, "why": "The code segment holds the program's own instructions."}], "explainCorrect": "A process has four areas you must recognise: the stack (local variables and return addresses), the heap (runtime-requested memory), shared libraries (common code like libc) and the program's own code segment. ASLR can move all four — but only if the program is built to allow it.", "study": "Draw this map from memory: stack on top, then libraries, heap, and code at the bottom.", "hint": "Match each job to the area name you read about in the intro: stack, heap, libraries, code."}, {"id": "E3", "theme": "Detection, Hardening & GRC", "kind": "choice", "multi": false, "summary": "Three crashes, one address — what does it mean?", "scenario": [{"label": "web01 — /var/log/syslog excerpt", "code": "Mar 14 09:02:11 web01 kernel: app[4411]: segfault at bffff2a0 ip 0804832a\nMar 14 09:02:19 web01 kernel: app[4411]: segfault at bffff2a0 ip 0804832a\nMar 14 09:02:27 web01 kernel: app[4411]: segfault at bffff2a0 ip 0804832a"}, {"label": "Ticket #2210", "text": "<p>“The web app crashed three times this morning. Please triage.”</p>"}], "question": "The program crashed three times at the same address. What does this most likely tell you?", "options": ["The address did not move, so ASLR is probably off.", "The address did not move, so ASLR is working very well.", "The CPU is overheating and must be replaced this week.", "This is normal output for every crash on every Linux host."], "correct": [0], "optExpl": ["Correct: with ASLR on, the stack gets a new address on every run, so the same address three times means no randomization.", "Wrong: working ASLR would change the address between runs.", "Wrong: an overheating CPU gives random errors, not the same address every time.", "Wrong: on a host with ASLR, crash addresses normally differ."], "explainCorrect": "A segfault line shows where the crash happened. The stack address bffff2a0 is identical in all three crashes. With ASLR the stack moves on every run, so a repeated address is strong evidence that randomization is switched off on web01. That is exactly what a SOC analyst checks first in such a log.", "study": "Study the segfault log format: 'at' shows the faulting address — compare it across crashes.", "hint": "With ASLR enabled, the stack lives somewhere new on every run. Would the same address appear three times?"}, {"id": "E4", "theme": "ASLR Mechanics & OS Controls", "kind": "terminal", "multi": false, "summary": "Terminal: read the kernel ASLR setting", "scenario": [{"label": "Your shift task — host web01 (Ubuntu 22.04)", "text": "<p>Your hardening checklist says: <i>“Confirm the kernel ASLR setting. The kernel stores it in the file /proc/sys/kernel/randomize_va_space. The value must be 2 for full randomization.”</i> You have a root shell on web01.</p>"}], "question": "Type the command that prints the content of /proc/sys/kernel/randomize_va_space, then press Check.", "hint": "The command is one word — the tool that prints a file — followed by the file path.", "term": {"prompt": "analyst@web01:~$", "welcome": ["Ubuntu 22.04 LTS web01 tty1", "Last login: today from 10[.]0[.]4[.]7"], "syntax": "Command shape:  cat <file>\n  cat   - prints the content of a file\n  <file> - the file to print\nExample on a DIFFERENT file:  cat /proc/sys/kernel/hostname", "expectedShape": "2\n(the value on a fully hardened host)", "outputs": [{"re": "cat\\s+/proc/sys/kernel/randomize_va_space", "out": "2"}, {"re": "sysctl(-n)?\\s+kernel\\.randomize_va_space", "out": "kernel.randomize_va_space = 2"}], "accept": ["^cat\\s+/proc/sys/kernel/randomize_va_space\\s*$", "^sysctl\\s+(-n\\s+)?kernel\\.randomize_va_space\\s*$"], "singleWhy": "This is not the command the task asked for. Look at the syntax reminder: one word to print a file, then the file path.", "canonical": "cat /proc/sys/kernel/randomize_va_space", "canonicalParts": ["cat — the tool that prints a file's content", "/proc/sys/kernel/randomize_va_space — the kernel file that holds the ASLR setting (0 off, 1 partial, 2 full)"]}, "explainCorrect": "cat prints a file. /proc/sys/kernel/randomize_va_space is the kernel's ASLR switch: 0 means off, 1 means libraries and stack only, 2 means full randomization. Reading it is always the first step of an ASLR check. sysctl kernel.randomize_va_space shows the same value and is also accepted here.", "study": "Memorise the path /proc/sys/kernel/randomize_va_space — you will use it in every Linux hardening review."}, {"id": "E5", "theme": "ASLR Mechanics & OS Controls", "kind": "match", "multi": true, "summary": "Match four ASLR terms to plain meanings", "scenario": [{"label": "Whiteboard photo from the team lead", "text": "<p>The lead wrote four plain-language meanings on the whiteboard but forgot the four terms next to them: <b>stack randomization</b>, <b>library randomization</b>, <b>heap randomization</b>, and <b>PIE (Position Independent Executable)</b>.</p>"}], "question": "Click a term on the left, then its plain meaning on the right. Pair all four.", "left": ["Stack randomization", "Library randomization", "Heap randomization", "PIE (Position Independent Executable)"], "right": ["The scratch area for local variables and return addresses moves on every run.", "Shared code files load at a different place on every run.", "The area for memory requested at runtime moves on every run.", "The program itself is built so the system can place it anywhere."], "explainCorrect": "ASLR is not one switch but several placements: the stack, the heap and the libraries each get their own random offset, and a PIE program can be placed anywhere as a whole. A non-PIE program keeps a fixed base even when all other areas move — that distinction comes back in every later tier.", "study": "Say each pair out loud: stack = local variables; heap = runtime memory; libraries = shared code; PIE = the program file itself.", "hint": "Two of the terms are areas that move, one is shared code, and one is about the program file itself."}, {"id": "E6", "theme": "Detection, Hardening & GRC", "kind": "choice", "multi": false, "summary": "A scan says: ASLR disabled. Next simple step?", "scenario": [{"label": "Vulnerability scan result — host web01", "code": "Finding:  Operating-system level ASLR appears disabled\nHost:     web01 (public website, Ubuntu 20.04)\nSeverity: high\nDetail:   randomize_va_space does not equal 2"}, {"label": "Team lead", "text": "<p>“web01 hosts our public website. What is the next simple step?”</p>"}], "question": "What is the next simple step?", "options": ["Check the kernel setting and turn full randomization on.", "Reinstall the browser on the web server.", "Ignore it, because scans often report wrong things.", "Restart the office router to refresh the network."], "correct": [0], "optExpl": ["Correct: confirm the value with cat or sysctl, then set 2 — the standard first response to this finding.", "Wrong: the browser is not related to a kernel memory setting.", "Wrong: never ignore a finding without verifying it first.", "Wrong: a router restart cannot change a server's kernel setting."], "explainCorrect": "The finding points at one kernel setting. The simple workflow is: read /proc/sys/kernel/randomize_va_space, confirm it is not 2, then enable 2 and make it permanent. The other steps do not touch that setting at all.", "study": "Practise the small loop: read the setting, compare with the baseline (2), enable, re-check.", "hint": "The scan talks about a kernel setting on the server. Go and read that setting."}, {"id": "E7", "theme": "ASLR Mechanics & OS Controls", "kind": "buckets", "multi": true, "summary": "Sort: what ASLR moves vs what it never changes", "scenario": [{"label": "Junior question in the hardening channel", "text": "<p>A junior asks: <i>“Does ASLR change everything in memory? Even the program's files?”</i> The lead answers: <i>“Sort these six cards and you have your answer.”</i></p>"}], "question": "Drag each card into the correct zone.", "zones": ["Randomized by ASLR (moves on every run)", "NOT changed by ASLR"], "items": [{"t": "Where the stack lives", "z": 0, "why": "Stack placement is a core ASLR randomization."}, {"t": "Where shared libraries load", "z": 0, "why": "Library load addresses are randomized."}, {"t": "Where the heap lives", "z": 0, "why": "The heap area is randomized."}, {"t": "The base address of a PIE program", "z": 0, "why": "With PIE and full randomization, the program's own base moves too."}, {"t": "What the program's files contain", "z": 1, "why": "ASLR moves areas in memory; it never edits the files on disk."}, {"t": "The values stored inside variables", "z": 1, "why": "ASLR changes where areas sit, never the data inside them."}], "explainCorrect": "ASLR randomizes placement: stack, heap, libraries, and (with PIE) the program base. It does not change file contents and does not touch the values of your variables. That is why an info leak is so valuable to an attacker — it reveals a placement that ASLR was hiding.", "study": "Split the idea: ASLR = placement randomization. Data and files are untouched.", "hint": "ASLR moves areas around. It never changes what is inside them."}, {"id": "E8", "theme": "Detection, Hardening & GRC", "kind": "clickline", "multi": false, "summary": "Spot the line that breaks the hardening baseline", "scenario": [{"label": "/etc/sysctl.conf on web01 — claims to be 'hardened baseline v2.1'", "code": "# /etc/sysctl.conf - hardened baseline v2.1\nnet.ipv4.ip_forward = 0\nkernel.kptr_restrict = 2\nkernel.randomize_va_space = 0\nkernel.dmesg_restrict = 1\n# approved by security-review on 12 May"}, {"label": "Baseline requirement", "text": "<p>Baseline v2.1 states: “Full kernel ASLR must be enabled (randomize_va_space = 2).”</p>"}], "question": "Click the ONE line that breaks the ASLR requirement.", "lines": ["# /etc/sysctl.conf - hardened baseline v2.1", "net.ipv4.ip_forward = 0", "kernel.kptr_restrict = 2", "kernel.randomize_va_space = 0", "kernel.dmesg_restrict = 1", "# approved by security-review on 12 May"], "correctLine": 3, "lineWhys": ["A comment header — it does not set anything.", "ip_forward controls packet forwarding — unrelated to ASLR.", "kptr_restrict hides kernel pointers in /proc — related hardening, and value 2 is the strict setting.", null, "dmesg_restrict hides kernel logs from unprivileged users — related hardening, value 1 is fine here.", "A comment — no setting."], "lineWhy": "randomize_va_space = 0 switches ASLR off completely. The baseline demands 2.", "explainCorrect": "Value 0 disables ASLR for the whole system, which is the exact opposite of the baseline. The neighbouring lines (kptr_restrict, dmesg_restrict) are real hardening settings and their values are fine. Spotting one wrong line inside an otherwise good file is a daily GRC review task.", "study": "Learn the three values: 0 = off, 1 = partial, 2 = full. Then scanning config files takes seconds.", "hint": "Full randomization is the value 2. Look for a line whose value turns it off."}, {"id": "E9", "theme": "Memory Layout & Exploitation Basics", "kind": "choice", "multi": false, "summary": "Why did OS makers add ASLR at all?", "scenario": [{"label": "Manager's question in the security meeting", "text": "<p>The IT manager asks: <i>“We already patch everything. Why did operating system makers add ASLR in the first place?”</i></p>"}], "question": "Pick the best answer for the manager.", "options": ["So attackers can no longer predict memory addresses.", "So programs start faster when the operating system boots up.", "So memory uses less space and hardware costs drop sharply.", "So antivirus tools can scan program memory more quickly."], "correct": [0], "optExpl": ["Correct: unpredictability breaks exploits that hardcode addresses.", "Wrong: randomization adds a tiny bit of work at startup; speed was never the goal.", "Wrong: ASLR does not reduce memory use.", "Wrong: scanning speed is unrelated; ASLR targets attackers, not scanners."], "explainCorrect": "Exploits for buffer overflows need to know a memory address to overwrite. If the layout is the same on every machine and every run, one exploit works everywhere. ASLR makes the layout different on every run, so a hardcoded exploit usually just crashes the program. That turns one reliable attack into many unreliable attempts.", "study": "Connect the chain: buffer overflow needs a known address → ASLR hides the address → exploit becomes guesswork.", "hint": "Think about an attacker who wrote an exploit for one fixed address. What does randomization do to that exploit?"}, {"id": "E10", "theme": "Detection, Hardening & GRC", "kind": "fitb", "multi": true, "summary": "Complete the policy sentence", "scenario": [{"label": "Draft of policy 4.2 — “Memory protections”", "code": "Policy 4.2: The kernel ASLR setting ___1___ the position of\nkey memory areas on every program start. Because of this,\nhardcoded ___2___ inside an exploit stop working on a\nprotected host."}, {"label": "Reviewer instruction", "text": "<p>“Complete the sentence using the word bank. Each blank takes exactly one word.”</p>"}], "question": "Fill both blanks from the word bank.", "fitb": {"template": "Policy 4.2: The kernel ASLR setting ___1___ the position of key memory areas on every program start. Because of this, hardcoded ___2___ inside an exploit stop working on a protected host.", "bank": ["changes", "addresses", "passwords", "deletes", "colors"], "answers": ["changes", "addresses"], "whys": ["'deletes' or 'colors' do not describe placement; ASLR changes the position.", "Exploits hardcode memory addresses; passwords, files and colors are not what overflows overwrite."]}, "explainCorrect": "ASLR changes the position of memory areas on every start. Exploits contain hardcoded addresses — the bytes an overflow writes into a return address. When the position changes, those hardcoded addresses point into the wrong place and the exploit crashes instead of working.", "study": "Reread the definition: randomization of position is the whole idea; addresses are what attackers hardcode.", "hint": "One blank is a verb about movement. The other is the thing an exploit hardcodes: an address."}, {"id": "E11", "theme": "Detection, Hardening & GRC", "kind": "order", "multi": true, "summary": "Rank three servers by fix urgency", "scenario": [{"label": "Morning check — three servers", "code": "hostA   kernel.randomize_va_space = 0\nhostB   kernel.randomize_va_space = 1\nhostC   kernel.randomize_va_space = 2"}, {"label": "Lead", "text": "<p>“We can fix one host before lunch. Put them in fix-first order.”</p>"}], "question": "Drag the three hosts into the order in which your team should fix them (first = most urgent).", "items": ["hostA (value 0)", "hostB (value 1)", "hostC (value 2)"], "correct": [0, 1, 2], "explainCorrect": "Value 0 means no randomization at all — the weakest posture, so hostA is fixed first. Value 1 randomizes libraries and the stack but not a non-PIE program's base, so hostB is second. hostC already meets the baseline and needs no fix.", "study": "Memorise the value scale 0 < 1 < 2 and treat '0' as a same-day fix on any reachable host.", "hint": "0 means off, 1 means partial, 2 means full. Fix the weakest first."}, {"id": "E12", "theme": "ASLR Mechanics & OS Controls", "kind": "terminal", "multi": true, "summary": "Terminal: turn full randomization on", "scenario": [{"label": "web01 — follow-up to ticket #2210", "text": "<p>web01 still shows randomize_va_space = 0. Your lead says: <i>“Turn full randomization on now, from the command line.”</i> The sysctl tool reads and writes kernel settings. The flag -w means “write”. The setting name is kernel.randomize_va_space. Full randomization is the value 2.</p>"}], "question": "Type the command that sets full randomization, then press Check.", "hint": "Same shape as the example in the syntax panel — but with the ASLR setting and the value 2.", "term": {"prompt": "root@web01:~#", "welcome": ["Ubuntu 22.04 LTS web01", "root shell — changes take effect immediately"], "syntax": "Command shape:  sysctl -w <setting>=<value>\n  sysctl            - reads or writes kernel settings\n  -w                - write a new value\n  <setting>=<value> - the setting and its new value\nExample on a DIFFERENT setting:  sysctl -w kernel.dmesg_restrict=1", "expectedShape": "kernel.randomize_va_space = 2\n(the kernel confirms the new value)", "outputs": [{"re": "sysctl(-w)?\\s+kernel\\.randomize_va_space\\s*=\\s*2", "out": "kernel.randomize_va_space = 2"}, {"re": "sysctl(-w)?\\s+kernel\\.randomize_va_space\\s*=\\s*[01]\\b", "out": "kernel.randomize_va_space = 0 or 1 — that is NOT full randomization"}], "elements": [{"label": "Uses sysctl with the write flag -w", "re": "sysctl\\s+(-w|--write)\\s", "why": "Without -w sysctl only reads the value; the task is to change it."}, {"label": "Targets kernel.randomize_va_space", "re": "kernel\\.randomize_va_space", "why": "That is the ASLR setting; any other setting does nothing for ASLR."}, {"label": "Sets the value 2 (full randomization)", "re": "=\\s*2\\s*$", "why": "1 would be partial and 0 would turn ASLR off; the baseline demands 2."}], "danger": [{"re": "echo\\s+.*>\\s*/proc/sys/kernel/randomize_va_space", "msg": "Redirecting into /proc files works in some shells but bypasses sysctl's checks; the canonical, safe way is sysctl -w."}], "canonical": "sysctl -w kernel.randomize_va_space=2", "canonicalParts": ["sysctl — the tool that writes kernel settings", "-w — the write flag (without it you would only read)", "kernel.randomize_va_space — the ASLR setting", "=2 — the value for full randomization"]}, "explainCorrect": "sysctl -w writes a kernel setting live. kernel.randomize_va_space=2 enables full randomization immediately. To survive a reboot you would also add the same line to /etc/sysctl.conf (that persistence step is taught in the MEDIUM tier). The graded parts were: the write flag, the setting name, and the value 2.", "study": "Practise writing both halves: the live command (sysctl -w) and the persistent line in /etc/sysctl.conf."}, {"id": "E13", "theme": "Detection, Hardening & GRC", "kind": "match", "multi": true, "summary": "Match each tool to the question it answers", "scenario": [{"label": "Hardening review — your first week", "text": "<p>You shadow a senior during a hardening review. Four tools are open and each answers one different question about ASLR posture.</p>"}], "question": "Click a tool on the left, then the question it answers on the right. Pair all four.", "left": ["sysctl", "checksec", "file", "Crash dump / WER report"], "right": ["What is the kernel's ASLR setting on this machine?", "Which mitigation flags (PIE, canary, NX) does this binary have?", "Is this binary a 'pie executable' or a fixed 'executable'?", "At which memory addresses did this program crash?"], "explainCorrect": "sysctl reads kernel settings; checksec prints a binary's mitigation flags; file tells you from the ELF header whether a binary is position independent; crash dumps and Windows Error Reporting (WER) show the addresses where crashes happened. Together they cover kernel posture, binary posture and observed behaviour.", "study": "Install checksec or use 'file' on any binary and read its output — recognition beats recall.", "hint": "One tool reads kernel settings, two inspect a binary file, one looks at a crash."}, {"id": "E14", "theme": "Detection, Hardening & GRC", "kind": "choice", "multi": false, "summary": "SOC alert: 40 crashes at different addresses", "scenario": [{"label": "SOC alert queue — one alert", "code": "ids-gw: 40 crashes of billing-app in 120 seconds\ncrash addresses seen: 7f31a2c0, 55d04100, 9c22b7e8, ...\npayload across attempts: identical byte pattern"}, {"label": "Alert note", "text": "<p>“Same payload replayed again and again, different crash addresses each time. Triage?”</p>"}], "question": "The crash addresses are all different. What does this tell you?", "options": ["ASLR is active and breaks the replayed exploit.", "ASLR is switched off on the application server.", "The network cable of this host is slowly failing.", "The application has no bugs worth reporting."], "correct": [0], "optExpl": ["Correct: the same payload plus moving addresses means the layout changed between runs — randomization is working.", "Wrong: with ASLR off, the same payload would hit the same address every time.", "Wrong: a cable fault produces network errors, not memory crashes.", "Wrong: forty crashes prove there IS a bug; ASLR only blocks its exploitation."], "explainCorrect": "The attacker replays one payload built for one fixed layout. Because every crash lands at a different address, the layout is moving between runs — ASLR is doing its job. Note the nuance: the crashes still prove the bug exists, and a patient attacker may start hunting for an info leak next.", "study": "Pair this with exercise E3: same address = suspicious (off), changing addresses = mitigation active.", "hint": "If the address moved every time, could a hardcoded exploit still land?"}, {"id": "E15", "theme": "Detection, Hardening & GRC", "kind": "order", "multi": true, "summary": "Order the four steps of an ASLR check-and-fix", "scenario": [{"label": "Runbook card — 'ASLR check and fix'", "text": "<p>The runbook lists four steps in random order: <i>compare the value with the baseline (= 2)</i>; <i>read the setting with cat</i>; <i>enable full randomization if it is lower</i>; <i>re-check the setting after the change</i>.</p>"}], "question": "Drag the four steps into the correct working order.", "items": ["Read the setting (cat /proc/sys/kernel/randomize_va_space)", "Compare the value with the baseline (= 2)", "Enable full randomization if the value is lower", "Re-check the setting after the change"], "correct": [0, 1, 2, 3], "explainCorrect": "A check-and-fix loop always runs look → compare → change → look again. Reading first avoids changing a system blindly; comparing decides whether a change is needed; the final re-check proves the change took effect — a step juniors often forget.", "study": "Apply the loop to any kernel setting, not just ASLR: measure, compare, change, verify.", "hint": "First look, then compare, then change, then look again."}]};
+</script>
+<script>
+'use strict';
+/* ================= Core state ================= */
+var S = null;
+var TICK = null;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function shuffle(a){ var r=a.slice(),i,j,t; for(i=r.length-1;i>0;i--){ j=Math.floor(Math.random()*(i+1)); t=r[i]; r[i]=r[j]; r[j]=t; } return r; }
+function fmtTime(sec){ sec=Math.max(0,sec); var m=Math.floor(sec/60), s=sec%60; return m+':'+(s<10?'0':'')+s; }
+function curIdx(){ return S.order[S.cur]; }
+function curEx(){ return S.data[curIdx()]; }
+function show(id){ $(id).classList.remove('hidden'); }
+function hide(id){ $(id).classList.add('hidden'); }
+
+function toast(msg){
+  var h=$('toast-holder'); var d=document.createElement('div');
+  d.className='toast'; d.textContent=msg; h.appendChild(d);
+  setTimeout(function(){ if(d.parentNode){ d.parentNode.removeChild(d); } }, 2600);
+}
+
+/* ================= Scoring math (single source of truth) ================= */
+/* Multi-answer partial credit: max(0, C - W) / T * 100, floored. */
+function partialScore(C, W, T){
+  if(T <= 0){ return 0; }
+  var raw = Math.max(0, C - W) / T * 100;
+  return Math.floor(raw);
+}
+
+/* ================= Timer ================= */
+function timerRunning(){ return S.timer.running && !S.timer.manualPause && !S.timer.autoPause; }
+
+function tick(){
+  if(!S){ return; }
+  if(!S.timer.running){ return; }
+  if(S.timer.manualPause || S.timer.autoPause){ return; }
+  if(S.sub.active){
+    S.sub.left--;
+    renderSubTimer();
+    if(S.sub.left <= 0){ subExpired(); return; }
+  }
+  if(S.timer.left > 0){
+    S.timer.left--;
+    updateHeader();
+  }
+  if(S.timer.left <= 0 && !S.timer.expired){
+    S.timer.expired = true;
+    endByTimeout();
+  }
+}
+
+function renderSubTimer(){
+  var el = $('sub-timer');
+  if(el){ el.textContent = '⏱ Reduced timer for THIS terminal exercise: ' + fmtTime(S.sub.left); }
+}
+
+function subExpired(){
+  S.sub.active = false;
+  var idx = curIdx();
+  if(S.status[idx] === 'answered'){ return; }
+  S.status[idx] = 'unanswered';
+  var ex = curEx();
+  $('answer-widget').innerHTML = '<div class="feedback skipped"><div class="fbhead">⚠ NOT ANSWERED — EXCLUDED</div><p>The reduced timer for this terminal exercise ran out. This exercise is moved to the skipped pool: it adds no points and no penalty. You may return to it from the Skipped pool while the exam timer is still running.</p></div>';
+  hide('navrow'); hide('btn-check');
+  updateHeader(); updateSkipCount();
+  toast('⏱ Terminal timer expired — exercise excluded until you answer it');
+}
+
+function endByTimeout(){
+  S.timer.running = false;
+  toast('⏰ Time is up. The exam ends now.');
+  finishExam(true);
+}
+
+/* ================= Header ================= */
+function updateHeader(){
+  $('h-count').textContent = 'Exercise ' + (S.cur + 1) + ' of ' + S.n;
+  var t = $('h-time');
+  t.textContent = fmtTime(S.timer.left);
+  var hm = $('h-timer');
+  hm.classList.remove('timer-low');
+  var mode = $('timer-mode');
+  mode.className = '';
+  if(S.timer.expired){ t.textContent = '0:00'; mode.textContent = '⏹ ended'; mode.classList.add('pause-manual'); }
+  else if(S.timer.manualPause && S.timer.autoPause){ mode.textContent = '⏸ paused by you + review mode — timer stopped'; mode.classList.add('pause-manual'); }
+  else if(S.timer.manualPause){ mode.textContent = '⏸ paused by you'; mode.classList.add('pause-manual'); }
+  else if(S.timer.autoPause){ mode.textContent = '⏸ paused — review mode (timer stopped)'; mode.classList.add('pause-check'); }
+  else { mode.textContent = '▶ running'; mode.classList.add('run'); if(S.timer.left <= 300){ hm.classList.add('timer-low'); } }
+  $('h-score').textContent = S.scoreEarned + ' / ' + S.scorePossible;
+  var done = 0;
+  for(var i = 0; i < S.n; i++){ if(S.status[i] === 'answered'){ done++; } }
+  $('progressbar').style.width = Math.round(done / S.n * 100) + '%';
+  updateSkipCount();
+}
+
+function updateSkipCount(){
+  var c = 0;
+  for(var i = 0; i < S.n; i++){ if(S.status[i] === 'skipped'){ c++; } }
+  $('h-skipcount').textContent = c;
+}
+
+/* ================= Question navigator + per-theme progress ================= */
+function updateNav(){
+  var themes = {};
+  for(var i = 0; i < S.n; i++){
+    var th = S.data[i].theme;
+    if(!themes[th]){ themes[th] = { a: 0, t: 0 }; }
+    themes[th].t++;
+    if(S.status[i] === 'answered'){ themes[th].a++; }
+  }
+  var h = '';
+  for(var t in themes){
+    var p = Math.round(themes[t].a / themes[t].t * 100);
+    h += '<div class="navtheme"><span class="nt-name">' + esc(t) + '</span><span class="nt-count">' + themes[t].a + ' / ' + themes[t].t + '</span><span class="nt-bar"><span style="width:' + p + '%"></span></span></div>';
+  }
+  $('nav-themes').innerHTML = h;
+  var c = '';
+  for(var p2 = 0; p2 < S.order.length; p2++){
+    var idx = S.order[p2];
+    var st = S.status[idx] || 'unanswered';
+    var cls = (p2 === S.cur) ? ' cur' : (st === 'answered' ? ' ans' : (st === 'skipped' ? ' skip' : ' un'));
+    c += '<button type="button" class="chipbtn' + cls + '" data-p="' + p2 + '" aria-label="Exercise ' + (p2 + 1) + ': ' + st + '">' + (p2 + 1) + '</button>';
+  }
+  $('nav-chips').innerHTML = c;
+  var bs = $('nav-chips').querySelectorAll('.chipbtn');
+  for(var b = 0; b < bs.length; b++){
+    bs[b].addEventListener('click', function(){ jumpTo(parseInt(this.getAttribute('data-p'), 10)); });
+  }
+}
+
+function toggleNav(){
+  var p = $('nav-panel');
+  var opening = p.classList.contains('hidden');
+  p.classList.toggle('hidden');
+  $('btn-nav').setAttribute('aria-expanded', opening ? 'true' : 'false');
+  if(opening){ updateNav(); }
+}
+
+function jumpTo(p){
+  S.cur = p;
+  S.timer.autoPause = false; /* navigation resumes normal timing */
+  $('nav-panel').classList.add('hidden');
+  $('btn-nav').setAttribute('aria-expanded', 'false');
+  hide('screen-review');
+  show('screen-exam');
+  renderCurrent();
+  updateHeader();
+}
+
+/* ================= Live score over answered exercises only ================= */
+function recalcLive(){
+  var earned = 0, possible = 0;
+  for(var i = 0; i < S.n; i++){
+    if(S.status[i] === 'answered' && S.graded[i]){
+      earned += S.graded[i].earned;
+      possible += 100;
+    }
+  }
+  S.scoreEarned = earned;
+  S.scorePossible = possible;
+  updateHeader();
+}
+
+/* ================= Exam order (terminals never adjacent) ================= */
+function isTerminalIdx(i){ return S.data[i].kind === 'terminal'; }
+
+function repairOrder(order){
+  var guard = 0;
+  function badAt(k){ return isTerminalIdx(order[k]) && k > 0 && isTerminalIdx(order[k-1]); }
+  while(guard < 200){
+    guard++;
+    var fixed = false;
+    for(var k = 1; k < order.length; k++){
+      if(badAt(k)){
+        for(var j = 0; j < order.length; j++){
+          if(Math.abs(j-k) > 1 && !isTerminalIdx(order[j])){
+            var t = order[k]; order[k] = order[j]; order[j] = t;
+            fixed = true; break;
+          }
+        }
+      }
+      if(fixed){ break; }
+    }
+    var ok = true;
+    for(var k2 = 1; k2 < order.length; k2++){ if(badAt(k2)){ ok = false; break; } }
+    if(ok){ break; }
+  }
+  return order;
+}
+
+/* ================= Start / retake ================= */
+function buildOrder(){
+  var idxs = [];
+  for(var i = 0; i < S.data.length; i++){ idxs.push(i); }
+  return repairOrder(shuffle(idxs));
+}
+
+function startExam(){
+  S.order = buildOrder();
+  S.cur = 0;
+  S.answers = {}; S.status = {}; S.graded = {}; S.hint = {};
+  S.scoreEarned = 0; S.scorePossible = 0;
+  S.timer = { left: EXAM.timerSeconds, running: true, manualPause: false, autoPause: false, expired: false };
+  S.sub = { left: 0, active: false };
+  hide('screen-intro'); hide('screen-review'); hide('screen-results'); hide('pause-overlay');
+  $('nav-panel').classList.add('hidden');
+  $('btn-nav').setAttribute('aria-expanded', 'false');
+  var rw = $('review-warning'); if(rw){ rw.classList.add('hidden'); rw.textContent = ''; }
+  show('screen-exam');
+  renderCurrent();
+  updateHeader();
+  if(!TICK){ TICK = setInterval(tick, 1000); }
+}
+
+/* ================= Render current exercise ================= */
+function renderCurrent(){
+  var ex = curEx();
+  var idx = curIdx();
+  $('fb-holder').innerHTML = '';
+  show('navrow'); show('btn-check'); hide('btn-next');
+  $('btn-check').disabled = false;
+  $('btn-hint').disabled = !!S.hint[idx];
+  $('btn-hint').textContent = S.hint[idx] ? '💡 Hint used' : '💡 Hint';
+  /* Skip only makes sense before answering */
+  if(S.status[idx] === 'answered'){ $('btn-skip').classList.add('hidden'); } else { $('btn-skip').classList.remove('hidden'); }
+  updateNav();
+
+  /* SCENARIO block (collapsible when the file severity is HARD or EXTREMELY HARD) */
+  var sc = $('blk-scenario');
+  var body = renderScenarioBody(ex);
+  if(EXAM.collapsible){
+    sc.innerHTML = '<details id="sc-details"><summary class="collapsetitle">🧾 SCENARIO — <span class="sumline">' + esc(ex.summary) + ' (collapsed)</span></summary>' + body + '</details>';
+  } else {
+    sc.innerHTML = '<div class="blkhead"><span class="ico">🧾</span> SCENARIO</div>' + body;
+  }
+  $('question-text').textContent = ex.question;
+  $('answer-widget').innerHTML = '';
+  renderWidget(ex, idx);
+
+  /* Reduced per-exercise timer for EXTREMELY HARD terminal exercises */
+  S.sub = { left: 0, active: false };
+  var st = $('sub-timer'); if(st){ st.remove(); }
+  if(ex.kind === 'terminal' && ex.term && ex.term.timeLimit && S.status[idx] !== 'answered'){
+    S.sub.left = ex.term.timeLimit; S.sub.active = true;
+    var d = document.createElement('div');
+    d.id = 'sub-timer'; d.className = 'subtimer';
+    d.textContent = '⏱ Reduced timer for THIS terminal exercise: ' + fmtTime(S.sub.left) + ' (announced before it started)';
+    $('answer-widget').insertBefore(d, $('answer-widget').firstChild);
+  }
+
+  /* Already answered: show frozen state + feedback */
+  if(S.status[idx] === 'answered' && S.graded[idx]){
+    lockWidget();
+    renderFeedback(ex, S.graded[idx]);
+    show('btn-next'); hide('btn-check');
+    if(S.timer.autoPause){ /* keep state */ }
+  } else if(S.status[idx] === 'skipped' && S.graded[idx]){
+    /* returned after answering: same as answered */
+  }
+}
+
+function renderScenarioBody(ex){
+  var html = '';
+  if(EXAM.collapsible){ html = '<div class="blkhead"><span class="ico">🧾</span> SCENARIO</div>'; }
+  for(var i = 0; i < ex.scenario.length; i++){
+    var b = ex.scenario[i];
+    html += '<div class="artefact"><div class="alabel">ARTEFACT ' + (i+1) + ' — ' + esc(b.label) + '</div>';
+    if(b.code){
+      html += '<pre class="mono">' + highlight(b.code) + '</pre>';
+    } else {
+      html += '<div>' + b.text + '</div>';
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
+/* ================= Scenario collapsible helper ================= */
+function scenarioSummary(){
+  var ex = curEx();
+  var d = $('sc-details');
+  if(d && !d.open){ d.open = true; }
+}
+
+/* ================= Text highlighting for code/log lines ================= */
+function highlight(text){
+  var h = esc(text);
+  h = h.replace(/(0x[0-9a-fA-F]{1,16}|\b[0-9a-f]{6,16}\b)/g, '<span class="c-addr">$1</span>');
+  h = h.replace(/\b(segfault|SIGSEGV|SIGABRT|ERROR|DENIED|denied|failed|kernel|root|PIE|NX|ASLR|libc|randomize_va_space|mmap_rnd_bits|DYNAMICBASE|HIGHENTROPYVA|canary|ROP|ret2libc|system|execve|DYN|EXEC|pie executable)\b/g, '<span class="c-kw">$1</span>');
+  h = h.replace(/(^|\s)(#[^\n]*)/g, '$1<span class="c-com">$2</span>');
+  h = h.replace(/\b(\d{1,10})\b/g, '<span class="c-num">$1</span>');
+  return h;
+}
+
+/* ================= Hint ================= */
+function onHint(){
+  var idx = curIdx();
+  if(S.hint[idx]){ return; }
+  if(S.status[idx] === 'answered'){ return; }
+  S.hint[idx] = true;
+  $('btn-hint').disabled = true;
+  $('btn-hint').textContent = '💡 Hint used';
+  var ex = curEx();
+  var box = document.createElement('div');
+  box.className = 'tpanel';
+  box.innerHTML = '<div class="plabel">💡 HINT (this exercise now maxes at 90 instead of 100 points)</div><div>' + esc(ex.hint) + '</div>';
+  $('answer-widget').appendChild(box);
+  /* Timer keeps running: hints never pause it. */
+}
+
+/* ================= Manual pause ================= */
+function onPause(){
+  if(S.timer.expired){ return; }
+  S.timer.manualPause = true;
+  show('pause-overlay');
+  updateHeader();
+  var rb = $('btn-resume'); if(rb){ rb.focus(); }
+}
+function onResume(){
+  S.timer.manualPause = false;
+  hide('pause-overlay');
+  updateHeader();
+  var pb = $('btn-pause'); if(pb){ pb.focus(); }
+}
+
+/* ================= Skip ================= */
+function onSkip(){
+  var idx = curIdx();
+  if(S.status[idx] === 'answered'){ toast('Already answered — use Next.'); return; }
+  S.status[idx] = 'skipped';
+  S.timer.autoPause = false; /* defensive: skip is navigation, never a pause */
+  updateSkipCount();
+  updateNav();
+  if(S.cur < S.n - 1){ S.cur++; renderCurrent(); }
+  else { openReview(); }
+  updateHeader();
+}
+
+/* ================= Widgets ================= */
+var W = {}; /* per-exercise widget runtime */
+
+function renderWidget(ex, idx){
+  W[idx] = {};
+  switch(ex.kind){
+    case 'choice': case 'logview': renderChoiceWidget(ex, idx); break;
+    case 'buckets': renderBuckets(ex, idx); break;
+    case 'order': renderOrder(ex, idx); break;
+    case 'match': renderMatch(ex, idx); break;
+    case 'fitb': renderFitb(ex, idx); break;
+    case 'terminal': renderTerminal(ex, idx); break;
+    case 'clickline': renderClickline(ex, idx); break;
+    case 'branch': renderBranch(ex, idx); break;
+    case 'triage': renderTriage(ex, idx); break;
+    default: $('answer-widget').innerHTML = '<p>Unsupported widget.</p>';
+  }
+}
+
+function letter(i){ return String.fromCharCode(65 + i); }
+
+/* ---- choice / logview ---- */
+function renderChoiceWidget(ex, idx){
+  var host = $('answer-widget');
+  var html = '';
+  if(ex.kind === 'logview'){
+    html += '<div class="logtool"><label for="logfilter" class="small muted">Filter (Kibana-style):</label>' +
+      '<input id="logfilter" type="text" placeholder="e.g. segfault" aria-label="Filter log lines">' +
+      '<span class="chip">type a word, lines are filtered live</span></div>';
+    html += '<div class="logarea" id="logarea">';
+    for(var i = 0; i < ex.logs.length; i++){
+      html += '<div class="ll" data-l="' + i + '">' + highlight(ex.logs[i]) + '</div>';
+    }
+    html += '</div>';
+  }
+  if(ex.multi){ html += '<div class="multinote">⚠ Select ALL answers that apply — more than one may be correct. Partial credit applies.</div>'; }
+  html += '<div class="opts" role="group" aria-label="Answer options">';
+  ex.dispOpts = shuffle(ex.options.map(function(o, i){ return { t: o, i: i }; }));
+  for(var j = 0; j < ex.dispOpts.length; j++){
+    var o = ex.dispOpts[j];
+    html += '<button type="button" class="opt" data-i="' + o.i + '" aria-pressed="false"><span class="lab">' + letter(j) + '.</span><span>' + esc(o.t) + '</span><span class="tick"></span></button>';
+  }
+  html += '</div>';
+  host.innerHTML = html;
+  W[idx].sel = {};
+  var btns = host.querySelectorAll('.opt');
+  for(var k = 0; k < btns.length; k++){
+    btns[k].addEventListener('click', function(){
+      var i = parseInt(this.getAttribute('data-i'), 10);
+      if(ex.multi){
+        W[idx].sel[i] = !W[idx].sel[i];
+        this.setAttribute('aria-pressed', W[idx].sel[i] ? 'true' : 'false');
+      } else {
+        W[idx].sel = {}; W[idx].sel[i] = true;
+        for(var m = 0; m < btns.length; m++){ btns[m].setAttribute('aria-pressed', 'false'); }
+        this.setAttribute('aria-pressed', 'true');
+      }
+    });
+  }
+  if(ex.kind === 'logview'){
+    var f = $('logfilter');
+    f.addEventListener('input', function(){
+      var q = this.value.toLowerCase();
+      var lines = $('logarea').querySelectorAll('.ll');
+      for(var n = 0; n < lines.length; n++){
+        var txt = ex.logs[parseInt(lines[n].getAttribute('data-l'), 10)].toLowerCase();
+        lines[n].style.display = (!q || txt.indexOf(q) >= 0) ? '' : 'none';
+      }
+    });
+  }
+}
+
+/* ---- buckets (drag & drop into zones, mouse + touch + keyboard) ---- */
+function renderBuckets(ex, idx){
+  var host = $('answer-widget');
+  ex.dispItems = shuffle(ex.items.map(function(o, i){ return { t: o.t, z: o.z, i: i }; }));
+  var html = '<div class="multinote">⚠ Drag each card into a zone (or click a card, then click a zone). Every card must be placed.</div>';
+  html += '<div class="bank" id="bk-bank"><div class="banktitle">Cards</div><div id="bank-items"></div></div>';
+  html += '<div class="zonewrap">';
+  for(var z = 0; z < ex.zones.length; z++){
+    html += '<div class="zone" data-z="' + z + '" role="button" tabindex="0" aria-label="Zone: ' + esc(ex.zones[z]) + '"><div class="zonetitle">' + esc(ex.zones[z]) + '</div><div class="zbody" id="zone-' + z + '"></div></div>';
+  }
+  html += '</div>';
+  host.innerHTML = html;
+  W[idx].place = {}; /* itemIdx -> zoneIdx or undefined */
+  W[idx].picked = -1;
+  drawBuckets(ex, idx);
+  host.addEventListener('click', bucketClick);
+  host.addEventListener('keydown', function(e){
+    var z = e.target.closest ? e.target.closest('.zone') : null;
+    if(z && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); bucketClick.call(z, e); }
+  });
+  /* HTML5 drag & drop for mouse users */
+  var items = host.querySelectorAll('.item');
+  for(var q = 0; q < items.length; q++){
+    items[q].setAttribute('draggable', 'true');
+    items[q].addEventListener('dragstart', function(ev){
+      ev.dataTransfer.setData('text/plain', this.getAttribute('data-i'));
+    });
+  }
+  var zones = host.querySelectorAll('.zone');
+  for(var r = 0; r < zones.length; r++){
+    zones[r].addEventListener('dragover', function(ev){ ev.preventDefault(); });
+    zones[r].addEventListener('drop', function(ev){
+      ev.preventDefault();
+      var i = parseInt(ev.dataTransfer.getData('text/plain'), 10);
+      W[idx].place[i] = parseInt(this.getAttribute('data-z'), 10);
+      W[idx].picked = -1;
+      drawBuckets(ex, idx);
+    });
+  }
+}
+
+function drawBuckets(ex, idx){
+  var bank = $('bank-items');
+  var html = '';
+  for(var i = 0; i < ex.dispItems.length; i++){
+    var it = ex.dispItems[i];
+    if(W[idx].place[it.i] === undefined){
+      html += '<button type="button" class="item' + (W[idx].picked === it.i ? ' picked' : '') + '" data-i="' + it.i + '">' + esc(it.t) + '</button> ';
+    }
+  }
+  bank.innerHTML = html || '<span class="muted small">All cards placed.</span>';
+  for(var z = 0; z < ex.zones.length; z++){
+    var zb = $('zone-' + z);
+    var zh = '';
+    for(var j = 0; j < ex.dispItems.length; j++){
+      var jt = ex.dispItems[j];
+      if(W[idx].place[jt.i] === z){
+        zh += '<button type="button" class="item placed" data-i="' + jt.i + '">' + esc(jt.t) + '</button> ';
+      }
+    }
+    zb.innerHTML = zh || '<span class="muted small">empty</span>';
+  }
+}
+
+function bucketClick(e){
+  var ex = curEx(), idx = curIdx();
+  var tgt = e.target.closest ? e.target.closest('.item, .zone') : null;
+  if(!tgt){ return; }
+  if(tgt.classList.contains('item')){
+    var i = parseInt(tgt.getAttribute('data-i'), 10);
+    W[idx].picked = (W[idx].picked === i) ? -1 : i;
+    drawBuckets(ex, idx);
+  } else if(tgt.classList.contains('zone')){
+    if(W[idx].picked < 0){ toast('Pick a card first, then click a zone.'); return; }
+    W[idx].place[W[idx].picked] = parseInt(tgt.getAttribute('data-z'), 10);
+    W[idx].picked = -1;
+    drawBuckets(ex, idx);
+  }
+}
+
+/* ---- order / rank ---- */
+function renderOrder(ex, idx){
+  var host = $('answer-widget');
+  ex.dispOrder = shuffle(ex.items.map(function(o, i){ return { t: o, i: i }; }));
+  var html = '<div class="multinote">⚠ Put the items in the right order: use the ▲ ▼ buttons (or drag rows) until the order is correct.</div><div id="ord-list"></div>';
+  host.innerHTML = html;
+  W[idx].ord = ex.dispOrder.map(function(o){ return o.i; });
+  drawOrder(ex, idx);
+  makeRowsDraggable(ex, idx);
+}
+
+function drawOrder(ex, idx){
+  var list = $('ord-list');
+  var html = '';
+  for(var p = 0; p < W[idx].ord.length; p++){
+    var oi = W[idx].ord[p];
+    html += '<div class="ordrow" draggable="true" data-p="' + p + '"><span class="pos">' + (p+1) + '.</span><span class="otext">' + esc(ex.items[oi]) + '</span>' +
+      '<span class="arrowbtns"><button type="button" aria-label="Move up" data-up="' + p + '">▲</button><button type="button" aria-label="Move down" data-down="' + p + '">▼</button></span></div>';
+  }
+  list.innerHTML = html;
+  var ups = list.querySelectorAll('[data-up]');
+  for(var u = 0; u < ups.length; u++){
+    ups[u].addEventListener('click', function(){
+      var p = parseInt(this.getAttribute('data-up'), 10);
+      if(p > 0){ var t = W[idx].ord[p-1]; W[idx].ord[p-1] = W[idx].ord[p]; W[idx].ord[p] = t; drawOrder(ex, idx); makeRowsDraggable(ex, idx); }
+    });
+  }
+  var dns = list.querySelectorAll('[data-down]');
+  for(var d = 0; d < dns.length; d++){
+    dns[d].addEventListener('click', function(){
+      var p = parseInt(this.getAttribute('data-down'), 10);
+      if(p < W[idx].ord.length - 1){ var t = W[idx].ord[p+1]; W[idx].ord[p+1] = W[idx].ord[p]; W[idx].ord[p] = t; drawOrder(ex, idx); makeRowsDraggable(ex, idx); }
+    });
+  }
+}
+
+function makeRowsDraggable(ex, idx){
+  var rows = $('ord-list').querySelectorAll('.ordrow');
+  var dragP = -1;
+  for(var r = 0; r < rows.length; r++){
+    rows[r].addEventListener('dragstart', function(){ dragP = parseInt(this.getAttribute('data-p'), 10); });
+    rows[r].addEventListener('dragover', function(e){ e.preventDefault(); });
+    rows[r].addEventListener('drop', function(){
+      var p2 = parseInt(this.getAttribute('data-p'), 10);
+      if(dragP >= 0 && dragP !== p2){
+        var it = W[idx].ord.splice(dragP, 1)[0];
+        W[idx].ord.splice(p2, 0, it);
+        drawOrder(ex, idx); makeRowsDraggable(ex, idx);
+      }
+      dragP = -1;
+    });
+  }
+}
+
+/* ---- match ---- */
+function renderMatch(ex, idx){
+  var host = $('answer-widget');
+  var html = '<div class="multinote">⚠ Click an item on the left, then its partner on the right. A number badge shows each pair. Click a paired item again to undo.</div>';
+  html += '<div class="matchgrid">';
+  ex.dispL = shuffle(ex.left.map(function(o, i){ return { t: o, i: i }; }));
+  ex.dispR = shuffle(ex.right.map(function(o, i){ return { t: o, i: i }; }));
+  html += '<div class="mcol" id="mcol-l"><h3>Terms</h3>';
+  for(var l = 0; l < ex.dispL.length; l++){
+    html += '<button type="button" class="opt mitem" data-l="' + ex.dispL[l].i + '">' + esc(ex.dispL[l].t) + '</button>';
+  }
+  html += '</div><div class="mcol" id="mcol-r"><h3>Meanings</h3>';
+  for(var r = 0; r < ex.dispR.length; r++){
+    html += '<button type="button" class="opt mitem" data-r="' + ex.dispR[r].i + '">' + esc(ex.dispR[r].t) + '</button>';
+  }
+  html += '</div></div>';
+  host.innerHTML = html;
+  W[idx].pair = {}; W[idx].pickedL = -1;
+  var ls = host.querySelectorAll('[data-l]');
+  for(var a = 0; a < ls.length; a++){
+    ls[a].addEventListener('click', function(){
+      var i = parseInt(this.getAttribute('data-l'), 10);
+      if(W[idx].pair[i] !== undefined){ delete W[idx].pair[i]; drawMatch(ex, idx); return; }
+      W[idx].pickedL = i;
+      drawMatch(ex, idx);
+    });
+  }
+  var rs = host.querySelectorAll('[data-r]');
+  for(var b = 0; b < rs.length; b++){
+    rs[b].addEventListener('click', function(){
+      var j = parseInt(this.getAttribute('data-r'), 10);
+      if(W[idx].pickedL < 0){ toast('Pick a term on the left first.'); return; }
+      for(var p in W[idx].pair){ if(W[idx].pair[p] === j){ delete W[idx].pair[p]; } }
+      W[idx].pair[W[idx].pickedL] = j;
+      W[idx].pickedL = -1;
+      drawMatch(ex, idx);
+    });
+  }
+  drawMatch(ex, idx);
+}
+
+function drawMatch(ex, idx){
+  var ls = $('answer-widget').querySelectorAll('[data-l]');
+  var rs = $('answer-widget').querySelectorAll('[data-r]');
+  var badge = {}, used = 0;
+  for(var p in W[idx].pair){ used++; badge[W[idx].pair[p]] = parseInt(p, 10); }
+  for(var a = 0; a < ls.length; a++){
+    var li = parseInt(ls[a].getAttribute('data-l'), 10);
+    var paired = W[idx].pair[li] !== undefined;
+    var bn = paired ? (li + 1) : null;
+    ls[a].classList.toggle('paired', paired);
+    ls[a].classList.toggle('picked', W[idx].pickedL === li);
+    ls[a].innerHTML = (bn ? '<span class="pbadge">' + bn + '</span>' : '') + esc(ex.left[li]);
+  }
+  for(var b = 0; b < rs.length; b++){
+    var rj = parseInt(rs[b].getAttribute('data-r'), 10);
+    var isPaired = false, rbn = null;
+    for(var q in W[idx].pair){ if(W[idx].pair[q] === rj){ isPaired = true; rbn = parseInt(q, 10) + 1; } }
+    rs[b].classList.toggle('paired', isPaired);
+    rs[b].innerHTML = (rbn ? '<span class="pbadge">' + rbn + '</span>' : '') + esc(ex.right[rj]);
+  }
+}
+
+/* ---- fitb ---- */
+function renderFitb(ex, idx){
+  var host = $('answer-widget');
+  var parts = ex.fitb.template.split(/(\_\_\_\d\_\_\_)/);
+  var html = '<div class="fitb">';
+  for(var i = 0; i < parts.length; i++){
+    var m = parts[i].match(/^___(\d)___$/);
+    if(m){ html += '<select data-b="' + (parseInt(m[1], 10) - 1) + '" aria-label="Blank ' + m[1] + '"><option value="">— choose —</option></select>'; }
+    else { html += '<span>' + esc(parts[i]) + '</span>'; }
+  }
+  html += '</div>';
+  ex.dispBank = shuffle(ex.fitb.bank);
+  html += '<div class="banknote">Word bank (shuffled — the order shown is not the answer order): ' + ex.dispBank.map(function(w){ return '<span class="chip">' + esc(w) + '</span>'; }).join(' ') + '</div>';
+  host.innerHTML = html;
+  W[idx].vals = [];
+  var sels = host.querySelectorAll('select');
+  for(var s = 0; s < sels.length; s++){
+    var sel = sels[s];
+    var shuffledOpts = shuffle(ex.fitb.bank);
+    for(var o = 0; o < shuffledOpts.length; o++){
+      var op = document.createElement('option');
+      op.value = shuffledOpts[o]; op.textContent = shuffledOpts[o];
+      sel.appendChild(op);
+    }
+    sel.addEventListener('change', function(){ collectFitb(ex, idx); });
+  }
+  W[idx].selEls = sels;
+}
+
+function collectFitb(ex, idx){
+  var vals = [];
+  for(var s = 0; s < W[idx].selEls.length; s++){ vals.push(W[idx].selEls[s].value); }
+  W[idx].vals = vals;
+}
+
+/* ---- terminal ---- */
+function renderTerminal(ex, idx){
+  var host = $('answer-widget');
+  var t = ex.term;
+  var html = '';
+  if(t.syntax){ html += '<div class="tpanel"><div class="plabel">SYNTAX REMINDER (you are told the shape — the exam target is different from the example)</div><pre class="mono">' + highlight(t.syntax) + '</pre></div>'; }
+  if(t.expectedShape){ html += '<div class="tpanel"><div class="plabel">EXPECTED OUTPUT SHAPE (so you recognise success)</div><pre class="mono">' + highlight(t.expectedShape) + '</pre></div>'; }
+  html += '<div class="term"><div class="tscroll" id="tscroll">';
+  for(var i = 0; i < t.welcome.length; i++){ html += '<div class="tout">' + highlight(t.welcome[i]) + '</div>'; }
+  html += '</div><div class="tline"><span class="tprompt">' + esc(t.prompt) + '</span>' +
+    '<input id="tinput" type="text" autocomplete="off" spellcheck="false" aria-label="Terminal input">' +
+    '<button type="button" id="btn-trun">Run ⏎</button></div></div>';
+  html += '<div class="muted small" style="margin-top:6px">Type the command, press Run (or Enter), then press ✓ Check to grade it. Nothing real is executed — this is a simulation.</div>';
+  host.innerHTML = html;
+  W[idx].lastCmd = '';
+  W[idx].ran = false;
+  var input = $('tinput');
+  $('btn-trun').addEventListener('click', termRun);
+  input.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); termRun(); } });
+}
+
+function termRun(){
+  var ex = curEx(), idx = curIdx();
+  var input = $('tinput');
+  var cmd = input.value.trim();
+  if(!cmd){ toast('Type a command first.'); return; }
+  W[idx].lastCmd = cmd;
+  W[idx].ran = true;
+  var sc = $('tscroll');
+  var line = document.createElement('div');
+  line.className = 'techo';
+  line.innerHTML = '<span class="tp">' + esc(curEx().term.prompt) + '</span> ' + esc(cmd);
+  sc.appendChild(line);
+  var t = ex.term;
+  var out = null;
+  for(var i = 0; i < (t.outputs || []).length; i++){
+    if(new RegExp(t.outputs[i].re, 'i').test(cmd)){ out = t.outputs[i].out; break; }
+  }
+  var danger = null;
+  for(var d = 0; d < (t.danger || []).length; d++){
+    if(new RegExp(t.danger[d].re, 'i').test(cmd)){ danger = t.danger[d].msg; break; }
+  }
+  if(out !== null){
+    var lines = out.split('\n');
+    for(var l = 0; l < lines.length; l++){
+      var el = document.createElement('div');
+      el.className = 'tout';
+      el.innerHTML = highlight(lines[l]);
+      sc.appendChild(el);
+    }
+  } else {
+    var err = document.createElement('div');
+    err.className = 'terr';
+    var first = cmd.split(/\s+/)[0];
+    err.textContent = 'bash: ' + first + ': command not found (simulation: this command is not modelled here)';
+    sc.appendChild(err);
+  }
+  if(danger){
+    var w = document.createElement('div');
+    w.className = 'terr';
+    w.textContent = '⚠ SIMULATION NOTE: ' + danger;
+    sc.appendChild(w);
+  }
+  input.value = '';
+  sc.scrollTop = sc.scrollHeight;
+}
+
+/* ---- clickline (spot the mistake) ---- */
+function renderClickline(ex, idx){
+  var host = $('answer-widget');
+  var html = '<div class="multinote">⚠ Click the ONE line that is wrong in this scenario.</div><div class="clicklines" id="clines">';
+  for(var i = 0; i < ex.lines.length; i++){
+    html += '<button type="button" class="cl" data-l="' + i + '">' + highlight(ex.lines[i]) + '</button>';
+  }
+  html += '</div>';
+  host.innerHTML = html;
+  W[idx].line = -1;
+  var btns = host.querySelectorAll('.cl');
+  for(var b = 0; b < btns.length; b++){
+    btns[b].addEventListener('click', function(){
+      W[idx].line = parseInt(this.getAttribute('data-l'), 10);
+      var all = host.querySelectorAll('.cl');
+      for(var c = 0; c < all.length; c++){ all[c].classList.remove('selected'); }
+      this.classList.add('selected');
+    });
+  }
+}
+
+/* ---- branch (multi-step, each step keeps the block structure) ---- */
+function renderBranch(ex, idx){
+  var host = $('answer-widget');
+  W[idx].stepSel = [];
+  W[idx].step = 0;
+  drawBranchStep(ex, idx);
+}
+
+function drawBranchStep(ex, idx){
+  var st = ex.steps[W[idx].step];
+  var host = $('answer-widget');
+  var html = '<div><span class="stepchip">STEP ' + (W[idx].step + 1) + ' OF ' + ex.steps.length + '</span></div>';
+  html += '<div class="stepq">' + esc(st.q) + '</div><div class="opts">';
+  ex.steps[W[idx].step].dispOpts = shuffle(st.options.map(function(o, i){ return { t: o, i: i }; }));
+  for(var i = 0; i < st.dispOpts.length; i++){
+    var o = st.dispOpts[i];
+    html += '<button type="button" class="opt" data-i="' + o.i + '" aria-pressed="false"><span class="lab">' + letter(i) + '.</span><span>' + esc(o.t) + '</span><span class="tick"></span></button>';
+  }
+  html += '</div>';
+  html += '<div class="btnrow"><button type="button" class="primary" id="btn-step">Confirm this step ▶</button></div>';
+  host.innerHTML = html;
+  W[idx].curSel = -1;
+  var btns = host.querySelectorAll('.opt');
+  for(var b = 0; b < btns.length; b++){
+    btns[b].addEventListener('click', function(){
+      W[idx].curSel = parseInt(this.getAttribute('data-i'), 10);
+      var all = host.querySelectorAll('.opt');
+      for(var c = 0; c < all.length; c++){ all[c].setAttribute('aria-pressed', 'false'); }
+      this.setAttribute('aria-pressed', 'true');
+    });
+  }
+  $('btn-step').addEventListener('click', function(){
+    if(W[idx].curSel < 0){ toast('Choose an answer for this step first.'); return; }
+    W[idx].stepSel[W[idx].step] = W[idx].curSel;
+    W[idx].step++;
+    if(W[idx].step < ex.steps.length){
+      drawBranchStep(ex, idx);
+    } else {
+      toast('All steps confirmed — now press ✓ Check to grade.');
+      var b2 = $('btn-step');
+      if(b2){ b2.disabled = true; b2.textContent = 'All steps confirmed ✓'; }
+    }
+  });
+}
+
+/* ---- triage ---- */
+function renderTriage(ex, idx){
+  var host = $('answer-widget');
+  ex.dispAlerts = shuffle(ex.alerts.map(function(o, i){ return { a: o, i: i }; }));
+  var html = '<div class="multinote">⚠ SOC alert queue — choose one response per alert. Each decision is graded.</div>';
+  for(var a = 0; a < ex.dispAlerts.length; a++){
+    var al = ex.dispAlerts[a];
+    html += '<div class="alertcard"><div class="atitle">ALERT ' + letter(a) + ' — ' + esc(al.a.title) + '</div><div>' + esc(al.a.text) + '</div><div class="aopts">';
+    al.dispOpts = shuffle(al.a.options.map(function(o, i){ return { t: o, i: i }; }));
+    for(var o2 = 0; o2 < al.dispOpts.length; o2++){
+      html += '<button type="button" class="aopt opt" data-a="' + a + '" data-i="' + al.dispOpts[o2].i + '" aria-pressed="false"><span class="lab">' + letter(o2) + '.</span><span>' + esc(al.dispOpts[o2].t) + '</span><span class="tick"></span></button>';
+    }
+    html += '</div><div class="outcome muted small" id="outcome-' + a + '"></div></div>';
+  }
+  host.innerHTML = html;
+  W[idx].sel = {};
+  var btns = host.querySelectorAll('.aopt');
+  for(var b = 0; b < btns.length; b++){
+    btns[b].addEventListener('click', function(){
+      var ai = parseInt(this.getAttribute('data-a'), 10);
+      W[idx].sel[ai] = parseInt(this.getAttribute('data-i'), 10);
+      var sibs = host.querySelectorAll('[data-a="' + ai + '"]');
+      for(var s = 0; s < sibs.length; s++){ sibs[s].setAttribute('aria-pressed', 'false'); }
+      this.setAttribute('aria-pressed', 'true');
+    });
+  }
+}
+
+/* ================= Collect answers ================= */
+function collectAnswer(){
+  var ex = curEx(), idx = curIdx(), w = W[idx];
+  switch(ex.kind){
+    case 'choice': case 'logview': {
+      var sel = [];
+      for(var k in w.sel){ if(w.sel[k]){ sel.push(parseInt(k, 10)); } }
+      if(sel.length === 0){ return null; }
+      return { sel: sel };
+    }
+    case 'buckets': {
+      for(var i = 0; i < ex.items.length; i++){ if(w.place[i] === undefined){ return null; } }
+      return { place: w.place };
+    }
+    case 'order': return { ord: w.ord.slice() };
+    case 'match': {
+      var cnt = 0;
+      for(var p in w.pair){ cnt++; }
+      if(cnt < ex.left.length){ toast('Match every term to a meaning first (' + cnt + ' of ' + ex.left.length + ' paired).'); return null; }
+      return { pair: w.pair };
+    }
+    case 'fitb': {
+      for(var v = 0; v < w.vals.length; v++){ if(!w.vals[v]){ return null; } }
+      return { vals: w.vals };
+    }
+    case 'terminal': {
+      if(!w.ran){ toast('Run a command in the terminal first.'); return null; }
+      return { cmd: w.lastCmd };
+    }
+    case 'clickline': {
+      if(w.line < 0){ return null; }
+      return { line: w.line };
+    }
+    case 'branch': {
+      if(w.step < ex.steps.length){
+        toast('Confirm step ' + (w.step + 1) + ' of ' + ex.steps.length + ' first.');
+        return null;
+      }
+      return { steps: w.stepSel.slice() };
+    }
+    case 'triage': {
+      var n = 0;
+      for(var a in w.sel){ n++; }
+      if(n < ex.alerts.length){ toast('Choose a response for every alert first.'); return null; }
+      return { sel: w.sel };
+    }
+  }
+  return null;
+}
+
+function lockWidget(){
+  var host = $('answer-widget');
+  var btns = host.querySelectorAll('button, input, select');
+  for(var i = 0; i < btns.length; i++){
+    var t = btns[i].tagName;
+    if(btns[i].id === 'btn-trun' || t === 'BUTTON'){ btns[i].disabled = true; }
+    if(t === 'INPUT' || t === 'SELECT'){ btns[i].disabled = true; }
+  }
+}
+
+/* ================= Grading ================= */
+function grade(ex, ans){
+  var r = { earned: 0, details: [], correctAnswerText: '', multi: !!ex.multi };
+  switch(ex.kind){
+    case 'choice': case 'logview': {
+      var corr = ex.correct;
+      var T = ex.multi ? corr.length : 1;
+      var C = 0, Wn = 0;
+      for(var s = 0; s < ans.sel.length; s++){
+        if(corr.indexOf(ans.sel[s]) >= 0){ C++; r.details.push({ st: 'right', label: letterOf(ex.options, ans.sel[s]), why: whyOpt(ex, ans.sel[s], true) }); }
+        else { Wn++; r.details.push({ st: 'wrong', label: letterOf(ex.options, ans.sel[s]), why: whyOpt(ex, ans.sel[s], false) }); }
+      }
+      if(ex.multi){
+        for(var c = 0; c < corr.length; c++){
+          if(ans.sel.indexOf(corr[c]) < 0){ r.details.push({ st: 'missed', label: letterOf(ex.options, corr[c]), why: whyOpt(ex, corr[c], true) }); }
+        }
+      }
+      r.earned = ex.multi ? partialScore(C, Wn, T) : (C === 1 && Wn === 0 ? 100 : 0);
+      r.correctAnswerText = corr.map(function(i){ return ex.options[i]; }).join('  •  ');
+      break;
+    }
+    case 'buckets': {
+      var T = ex.items.length, C = 0, Wn = 0;
+      for(var i = 0; i < ex.items.length; i++){
+        var ok = ans.place[i] === ex.items[i].z;
+        if(ok){ C++; } else { Wn++; }
+        r.details.push({ st: ok ? 'right' : 'wrong', label: ex.items[i].t,
+          why: ok ? 'Correct: ' + ex.zones[ex.items[i].z] + '.' : 'You placed it in "' + ex.zones[ans.place[i]] + '". Correct zone: "' + ex.zones[ex.items[i].z] + '". ' + (ex.items[i].why || '') });
+        if(!ok){ r.details.push({ st: 'missed', label: ex.items[i].t, why: 'Belongs in: ' + ex.zones[ex.items[i].z] + '.' }); }
+      }
+      r.earned = partialScore(C, Wn, T);
+      r.correctAnswerText = ex.items.map(function(it){ return it.t + ' → ' + ex.zones[it.z]; }).join('  •  ');
+      break;
+    }
+    case 'order': {
+      var T = ex.items.length, C = 0, Wn = 0;
+      for(var p = 0; p < ans.ord.length; p++){
+        var ok = ans.ord[p] === ex.correct[p];
+        if(ok){ C++; } else { Wn++; }
+        r.details.push({ st: ok ? 'right' : 'wrong', label: 'Position ' + (p+1) + ': ' + ex.items[ans.ord[p]],
+          why: ok ? 'Right place.' : 'Position ' + (p+1) + ' should be: ' + ex.items[ex.correct[p]] + '.' });
+      }
+      r.earned = partialScore(C, Wn, T);
+      r.correctAnswerText = ex.correct.map(function(i, q){ return (q+1) + '. ' + ex.items[i]; }).join('  •  ');
+      break;
+    }
+    case 'match': {
+      var T = ex.left.length, C = 0, Wn = 0;
+      for(var l = 0; l < ex.left.length; l++){
+        var ok = ans.pair[l] === l;
+        if(ok){ C++; } else { Wn++; }
+        r.details.push({ st: ok ? 'right' : 'wrong', label: ex.left[l],
+          why: ok ? 'Correct pair.' : 'You paired it with "' + (ans.pair[l] !== undefined ? ex.right[ans.pair[l]] : 'nothing') + '". Correct: "' + ex.right[l] + '".' });
+        if(!ok){ r.details.push({ st: 'missed', label: ex.left[l], why: 'Correct partner: "' + ex.right[l] + '".' }); }
+      }
+      r.earned = partialScore(C, Wn, T);
+      r.correctAnswerText = ex.left.map(function(t, i){ return t + ' = ' + ex.right[i]; }).join('  •  ');
+      break;
+    }
+    case 'fitb': {
+      var T = ex.fitb.answers.length, C = 0, Wn = 0;
+      for(var b = 0; b < ex.fitb.answers.length; b++){
+        var ok = ans.vals[b] === ex.fitb.answers[b];
+        if(ok){ C++; } else { Wn++; }
+        r.details.push({ st: ok ? 'right' : 'wrong', label: 'Blank ' + (b+1) + ': "' + ans.vals[b] + '"',
+          why: ok ? 'Correct.' : 'Correct word: "' + ex.fitb.answers[b] + '". ' + (ex.fitb.whys && ex.fitb.whys[b] ? ex.fitb.whys[b] : '') });
+        if(!ok){ r.details.push({ st: 'missed', label: 'Blank ' + (b+1), why: 'Correct: "' + ex.fitb.answers[b] + '".' }); }
+      }
+      r.earned = partialScore(C, Wn, T);
+      r.correctAnswerText = ex.fitb.answers.join('  •  ');
+      break;
+    }
+    case 'terminal': {
+      var t = ex.term;
+      var cmd = ans.cmd;
+      var norm = cmd.trim().replace(/\s+/g, ' ');
+      r.command = cmd; r.canonical = t.canonical; r.canonicalParts = t.canonicalParts || [];
+      var full = false;
+      for(var a = 0; a < (t.accept || []).length; a++){
+        if(new RegExp(t.accept[a], 'i').test(norm)){ full = true; break; }
+      }
+      var danger = null;
+      for(var d = 0; d < (t.danger || []).length; d++){
+        if(new RegExp(t.danger[d].re, 'i').test(norm)){ danger = t.danger[d].msg; break; }
+      }
+      r.danger = danger;
+      if(!ex.multi){
+        r.earned = full ? 100 : 0;
+        if(!full){
+          r.details.push({ st: 'wrong', label: 'Your command: ' + cmd, why: danger ? danger : (t.singleWhy || 'This is not the command the task asked for.') });
+          r.details.push({ st: 'missed', label: 'Canonical command', why: t.canonical });
+        }
+      } else {
+        var T = t.elements.length, C = 0, Wn = 0;
+        for(var e = 0; e < T; e++){
+          var ok = new RegExp(t.elements[e].re, 'i').test(norm);
+          if(ok){ C++; r.details.push({ st: 'right', label: t.elements[e].label, why: 'Present in your command.' }); }
+          else { Wn++; r.details.push({ st: 'wrong', label: t.elements[e].label, why: (t.elements[e].why || 'Missing or wrong in your command.') }); }
+        }
+        r.earned = full ? 100 : partialScore(C, Wn, T);
+        if(danger && !full){
+          r.details.push({ st: 'wrong', label: 'DANGER', why: danger });
+        }
+        if(!full){
+          r.details.push({ st: 'missed', label: 'Canonical command', why: t.canonical });
+        }
+      }
+      r.correctAnswerText = t.canonical;
+      break;
+    }
+    case 'clickline': {
+      var ok = ans.line === ex.correctLine;
+      r.earned = ok ? 100 : 0;
+      if(!ok){
+        r.details.push({ st: 'wrong', label: 'You picked line ' + (ans.line + 1), why: ex.lineWhys && ex.lineWhys[ans.line] ? ex.lineWhys[ans.line] : 'This line is fine in this scenario.' });
+        r.details.push({ st: 'missed', label: 'Line ' + (ex.correctLine + 1), why: ex.lineWhy });
+      }
+      r.correctAnswerText = 'Line ' + (ex.correctLine + 1) + ': ' + ex.lines[ex.correctLine];
+      break;
+    }
+    case 'branch': {
+      var T = ex.steps.length, C = 0, Wn = 0;
+      for(var s = 0; s < T; s++){
+        var ok = ans.steps[s] === ex.steps[s].correct;
+        if(ok){ C++; r.details.push({ st: 'right', label: 'Step ' + (s+1), why: ex.steps[s].explRight || ex.steps[s].expl }); }
+        else {
+          Wn++;
+          r.details.push({ st: 'wrong', label: 'Step ' + (s+1) + ': "' + ex.steps[s].options[ans.steps[s]] + '"', why: ex.steps[s].explWrong || 'Not the best choice here.' });
+          r.details.push({ st: 'missed', label: 'Step ' + (s+1), why: 'Best: "' + ex.steps[s].options[ex.steps[s].correct] + '". ' + ex.steps[s].expl });
+        }
+      }
+      r.earned = partialScore(C, Wn, T);
+      r.correctAnswerText = ex.steps.map(function(st, i){ return 'Step ' + (i+1) + ': ' + st.options[st.correct]; }).join('  •  ');
+      break;
+    }
+    case 'triage': {
+      var T = ex.alerts.length, C = 0, Wn = 0;
+      for(var ai = 0; ai < T; ai++){
+        var ok = ans.sel[ai] === ex.alerts[ai].correct;
+        if(ok){ C++; r.details.push({ st: 'right', label: 'Alert ' + letter(ai) + ': ' + ex.alerts[ai].title, why: ex.alerts[ai].outcome }); }
+        else {
+          Wn++;
+          r.details.push({ st: 'wrong', label: 'Alert ' + letter(ai) + ': ' + ex.alerts[ai].title, why: 'You chose: "' + ex.alerts[ai].options[ans.sel[ai]] + '". ' + (ex.alerts[ai].whyWrong || '') });
+          r.details.push({ st: 'missed', label: 'Alert ' + letter(ai), why: 'Best response: "' + ex.alerts[ai].options[ex.alerts[ai].correct] + '". ' + ex.alerts[ai].outcome });
+        }
+      }
+      r.earned = partialScore(C, Wn, T);
+      r.correctAnswerText = ex.alerts.map(function(al, i){ return letter(i) + ': ' + al.options[al.correct]; }).join('  •  ');
+      break;
+    }
+  }
+  /* What the student actually answered (for the final report) */
+  r.yourAnswer = yourAnswerText(ex, ans);
+  if(r.earned >= 100){ r.cls = 'correct'; r.word = '✓ CORRECT'; r.icon = '✓'; }
+  else if(r.earned >= 1){ r.cls = 'partial'; r.word = '◐ PARTIALLY CORRECT'; r.icon = '◐'; }
+  else { r.cls = 'wrong'; r.word = '✗ INCORRECT'; r.icon = '✗'; }
+  return r;
+}
+
+function yourAnswerText(ex, ans){
+  try {
+    switch(ex.kind){
+      case 'choice': case 'logview':
+        return ans.sel.map(function(i){ return ex.options[i]; }).join('  •  ');
+      case 'buckets':
+        return ex.items.map(function(it, i){ return it.t + ' → ' + ex.zones[ans.place[i]]; }).join('  •  ');
+      case 'order':
+        return ans.ord.map(function(i, p){ return (p+1) + '. ' + ex.items[i]; }).join('  •  ');
+      case 'match':
+        return ex.left.map(function(t, i){ return t + ' = ' + (ans.pair[i] !== undefined ? ex.right[ans.pair[i]] : '(unpaired)'); }).join('  •  ');
+      case 'fitb':
+        return ans.vals.join('  •  ');
+      case 'terminal':
+        return 'command: ' + ans.cmd;
+      case 'clickline':
+        return 'line ' + (ans.line + 1) + ': ' + ex.lines[ans.line];
+      case 'branch':
+        return ex.steps.map(function(st, i){ return 'Step ' + (i+1) + ': ' + st.options[ans.steps[i]]; }).join('  •  ');
+      case 'triage':
+        return ex.alerts.map(function(al, i){ return letter(i) + ': ' + al.options[ans.sel[i]]; }).join('  •  ');
+    }
+  } catch(e) { return '(answer recorded)'; }
+  return '(answer recorded)';
+}
+
+function letterOf(arr, i){
+  /* Position letter depends on shuffled display; find display position */
+  var ex = curEx();
+  if(ex.dispOpts){
+    for(var k = 0; k < ex.dispOpts.length; k++){ if(ex.dispOpts[k].i === i){ return letter(k); } }
+  }
+  return letter(i);
+}
+
+function whyOpt(ex, i, isCorrectSide){
+  if(ex.optExpl && ex.optExpl[i]){ return ex.optExpl[i]; }
+  return isCorrectSide ? 'This is one of the correct answers.' : 'This is a distractor.';
+}
+
+/* ================= Feedback ================= */
+function renderFeedback(ex, res){
+  var idx = curIdx();
+  var html = '<div class="feedback ' + res.cls + '" id="feedback-block">';
+  html += '<div class="fbhead">' + res.word + '</div>';
+  html += '<div class="ptsline">You earned <b>' + res.earned + ' out of 100</b> points on this exercise.' + (res.hintUsed ? ' (Hint used: 10% deducted after partial credit.)' : '') + '</div>';
+  if(res.cls === 'partial'){
+    html += '<p class="encourage">Partial credit is intentional and mirrors real work: getting some parts right and some wrong is normal, and every correct part earns its points.</p>';
+  }
+  /* Multi-answer structured sections — each element marked individually (✓/✗/⚠ + colour) */
+  var right = res.details.filter(function(d){ return d.st === 'right'; });
+  var wrong = res.details.filter(function(d){ return d.st === 'wrong'; });
+  var missed = res.details.filter(function(d){ return d.st === 'missed'; });
+  function fbList(items){
+    return '<ul class="fblist">' + items.map(function(d){
+      var mark = d.st === 'right' ? '✓' : (d.st === 'wrong' ? '✗' : '⚠');
+      return '<li class="li-' + d.st + '"><span class="limark">' + mark + '</span> <b>' + esc(d.label) + '</b> — ' + d.why + '</li>';
+    }).join('') + '</ul>';
+  }
+  if(ex.multi || res.details.length > 0){
+    if(right.length){ html += '<div class="fbsec right">What you got right</div>' + fbList(right); }
+    if(wrong.length){ html += '<div class="fbsec wrong">What you got wrong</div>' + fbList(wrong); }
+    if(missed.length){ html += '<div class="fbsec missed">What you missed</div>' + fbList(missed); }
+  }
+  if(res.correctAnswerText){
+    html += '<div class="fbsec">Correct answer</div><p>' + esc(res.correctAnswerText) + '</p>';
+  }
+  /* Tint the locked widget itself: green on correct elements, red on wrong picks */
+  tintWidget(ex, res);
+  /* Terminal: canonical command + part-by-part explanation + danger warning */
+  if(ex.kind === 'terminal'){
+    if(res.danger){ html += '<div class="fbsec wrong">⚠ Your command was close but dangerous</div><p>' + res.danger + '</p>'; }
+    html += '<div class="fbsec">Canonical command (copyable)</div><div class="codebar"><pre class="mono canon" id="canon-cmd">' + esc(res.canonical) + '</pre><button type="button" class="copybtn" id="btn-copy">Copy</button></div>';
+    if(res.canonicalParts && res.canonicalParts.length){
+      html += '<div class="fbsec">Part by part</div><ul class="fblist">' + res.canonicalParts.map(function(p){ return '<li><code>' + esc(p.split(' — ')[0]) + '</code>' + (p.indexOf(' — ') >= 0 ? ' — ' + esc(p.split(' — ').slice(1).join(' — ')) : '') + '</li>'; }).join('') + '</ul>';
+    }
+    if(res.command){ html += '<p class="muted small">Your command was: <code>' + esc(res.command) + '</code></p>'; }
+  }
+  html += '<div class="fbsec">The reasoning</div><p>' + ex.explainCorrect + '</p>';
+  if(res.cls !== 'correct' && ex.study){ html += '<div class="fbsec">What to study next</div><p>' + ex.study + '</p>'; }
+  html += '</div>';
+  $('fb-holder').innerHTML = html;
+  var cb = $('btn-copy');
+  if(cb){
+    cb.addEventListener('click', function(){
+      var txt = res.canonical;
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(function(){ toast('Copied.'); }, function(){ toast('Copy failed — select the text manually.'); });
+      } else { toast('Copy not supported — select the text manually.'); }
+    });
+  }
+}
+
+/* ================= Post-check tinting of the locked widget ================= */
+function tintWidget(ex, res){
+  var idx = curIdx();
+  var ans = S.answers[idx];
+  if(!ans){ return; }
+  if(ex.kind === 'choice' || ex.kind === 'logview'){
+    var btns = $('answer-widget').querySelectorAll('.opt');
+    for(var i = 0; i < btns.length; i++){
+      var oi = parseInt(btns[i].getAttribute('data-i'), 10);
+      if(ex.correct.indexOf(oi) >= 0){ btns[i].classList.add('opt-correct'); }
+      else if(ans.sel && ans.sel.indexOf(oi) >= 0){ btns[i].classList.add('opt-wrong'); }
+    }
+  } else if(ex.kind === 'clickline'){
+    var cls = $('answer-widget').querySelectorAll('.cl');
+    for(var c = 0; c < cls.length; c++){
+      var li = parseInt(cls[c].getAttribute('data-l'), 10);
+      if(li === ex.correctLine){ cls[c].classList.add('opt-correct'); }
+      else if(li === ans.line){ cls[c].classList.add('opt-wrong'); }
+    }
+  } else if(ex.kind === 'fitb'){
+    var sels = $('answer-widget').querySelectorAll('select');
+    for(var s = 0; s < sels.length; s++){
+      if(s < ex.fitb.answers.length){
+        sels[s].classList.add(ans.vals[s] === ex.fitb.answers[s] ? 'sel-ok' : 'sel-bad');
+      }
+    }
+  } else if(ex.kind === 'triage'){
+    var aopts = $('answer-widget').querySelectorAll('.aopt');
+    for(var a = 0; a < aopts.length; a++){
+      var ai = parseInt(aopts[a].getAttribute('data-a'), 10);
+      var oj = parseInt(aopts[a].getAttribute('data-i'), 10);
+      if(oj === ex.alerts[ai].correct){ aopts[a].classList.add('opt-correct'); }
+      else if(ans.sel && ans.sel[ai] === oj){ aopts[a].classList.add('opt-wrong'); }
+    }
+  } else if(ex.kind === 'branch'){
+    /* only the currently shown step can be tinted; earlier steps live in the lists */
+    var last = ex.steps.length - 1;
+    var shown = Math.min(W[idx] ? W[idx].step : last, last);
+    var bbtns = $('answer-widget').querySelectorAll('.opt');
+    for(var b = 0; b < bbtns.length; b++){
+      var ob = parseInt(bbtns[b].getAttribute('data-i'), 10);
+      if(ob === ex.steps[shown].correct){ bbtns[b].classList.add('opt-correct'); }
+      else if(ans.steps && ans.steps[shown] === ob){ bbtns[b].classList.add('opt-wrong'); }
+    }
+  }
+}
+
+/* ================= Check / Next ================= */
+function onCheck(){
+  var ex = curEx(), idx = curIdx();
+  if(S.status[idx] === 'answered'){ return; }
+  var ans = collectAnswer();
+  if(ans === null){ return; }
+  var res = grade(ex, ans);
+  res.hintUsed = !!S.hint[idx];
+  if(res.hintUsed){ res.earned = Math.floor(res.earned * 0.9); }
+  S.answers[idx] = ans;
+  S.status[idx] = 'answered';
+  S.graded[idx] = res;
+  recalcLive();
+  lockWidget();
+  renderFeedback(ex, res);
+  /* Auto-pause on Check: timer stops NOW, feedback stays readable. */
+  S.timer.autoPause = true;
+  S.sub.active = false;
+  var st = $('sub-timer'); if(st){ st.style.display = 'none'; }
+  hide('btn-check'); show('btn-next');
+  $('btn-skip').classList.add('hidden');
+  updateNav();
+  updateHeader();
+}
+
+function onNext(){
+  S.timer.autoPause = false; /* resume the instant Next is pressed */
+  if(S.cur < S.n - 1){
+    S.cur++;
+    renderCurrent();
+  } else {
+    finishExam(false);
+  }
+  updateHeader();
+}
+
+/* ================= Review skipped ================= */
+function openReview(){
+  S.reviewReturn = null;
+  var list = $('review-list');
+  var html = '';
+  var any = false;
+  var warn = $('review-warning');
+  if(warn){ warn.classList.add('hidden'); }
+  for(var p = 0; p < S.order.length; p++){
+    var idx = S.order[p];
+    if(S.status[idx] === 'skipped'){
+      any = true;
+      var ex = S.data[idx];
+      var answeredMark = S.graded[idx] ? ' (answered — you may re-check it)' : ' (not answered yet)';
+      html += '<div class="reportcard"><div class="rchead"><b>Exercise ' + (p+1) + '.</b> ' + esc(ex.summary) + '<span class="chip">' + esc(answeredMark) + '</span></div>' +
+        '<div class="btnrow"><button type="button" data-ret="' + p + '">↩ Return to this exercise</button></div></div>';
+    }
+  }
+  if(!any){ html = '<p class="muted">No skipped exercises. Nothing to review.</p>'; }
+  list.innerHTML = html;
+  var rbs = list.querySelectorAll('[data-ret]');
+  for(var b = 0; b < rbs.length; b++){
+    rbs[b].addEventListener('click', function(){
+      var p = parseInt(this.getAttribute('data-ret'), 10);
+      S.cur = p;
+      S.timer.autoPause = false; /* returning to a skipped exercise resumes normal timing */
+      hide('screen-review'); show('screen-exam');
+      renderCurrent(); updateHeader();
+    });
+  }
+  hide('screen-exam');
+  show('screen-review');
+}
+
+/* ================= Finish / results ================= */
+function finishExam(fromTimeout, force){
+  var skippedUnanswered = [];
+  for(var i = 0; i < S.n; i++){
+    if(S.status[i] === 'skipped' && !S.graded[i]){ skippedUnanswered.push(i); }
+  }
+  if(!force && !fromTimeout && skippedUnanswered.length > 0 && S.cur >= S.n - 1){
+    openReview();
+    toast('Answer or submit the skipped exercises below.');
+    return;
+  }
+  S.timer.running = false;
+  renderResults();
+}
+
+function renderResults(){
+  var full = 0, partial = 0, zero = 0, skipped = 0, earned = 0, possible = 0;
+  var themes = {};
+  for(var i = 0; i < S.n; i++){
+    var ex = S.data[i];
+    if(!themes[ex.theme]){ themes[ex.theme] = { n: 0, ans: 0, earned: 0, possible: 0 }; }
+    themes[ex.theme].n++;
+    if(S.status[i] === 'answered' && S.graded[i]){
+      var e = S.graded[i].earned;
+      earned += e; possible += 100;
+      themes[ex.theme].ans++; themes[ex.theme].earned += e; themes[ex.theme].possible += 100;
+      if(e >= 100){ full++; } else if(e >= 1){ partial++; } else { zero++; }
+    } else {
+      skipped++;
+    }
+  }
+  var percent = possible > 0 ? Math.round(earned / possible * 100) : 0;
+  var pass = percent >= EXAM.passMark && possible > 0;
+  var html = '<div class="verdict ' + (pass ? 'pass' : 'fail') + '">';
+  html += '<div class="big">' + (pass ? '🎉 PASS' : '✗ FAIL') + '</div>';
+  html += '<div style="font-size:1.3rem;margin:6px 0"><b>' + earned + ' / ' + possible + ' points — ' + percent + '%</b></div>';
+  html += '<p class="muted">' + (pass
+    ? 'You reached the pass mark of ' + EXAM.passMark + '%. Well done — you mastered this tier.'
+    : 'You did not reach the pass mark of ' + EXAM.passMark + '%. You must retake this exam. Use Retake below — exercises and options are shuffled again.') + '</p>';
+  html += '<p class="muted small">Scored over answered exercises only. Skipped-and-never-answered exercises are excluded from both the points earned and the points possible.</p></div>';
+  html += '<div class="resgrid">' +
+    '<div class="resbox full"><div class="num">' + full + '</div>Fully correct (100 pts)</div>' +
+    '<div class="resbox partial"><div class="num">' + partial + '</div>Partially correct (1–99)</div>' +
+    '<div class="resbox zero"><div class="num">' + zero + '</div>Incorrect (0 pts)</div>' +
+    '<div class="resbox skips"><div class="num">' + skipped + '</div>Not answered (excluded)</div>' +
+    '</div>';
+  html += '<div class="card"><h2>Per-theme breakdown</h2><table style="width:100%;border-collapse:collapse"><tr><th style="text-align:left">Theme</th><th>Answered</th><th>Points</th></tr>';
+  for(var t in themes){
+    var th = themes[t];
+    html += '<tr><td>' + esc(t) + '</td><td style="text-align:center">' + th.ans + ' / ' + th.n + '</td><td style="text-align:center">' + th.earned + ' / ' + th.possible + '</td></tr>';
+  }
+  html += '</table></div>';
+  html += '<h2>Detailed report</h2>';
+  for(var p = 0; p < S.order.length; p++){
+    var idx = S.order[p];
+    var ex = S.data[idx];
+    var cls = 'na', chip = 'na', chipTxt = '⚠ Not answered — excluded from score';
+    if(S.status[idx] === 'answered' && S.graded[idx]){
+      var e = S.graded[idx].earned;
+      if(e >= 100){ cls = 'ok'; chip = 'ok'; chipTxt = '✓ Correct — 100 pts'; }
+      else if(e >= 1){ cls = 'mid'; chip = 'mid'; chipTxt = '◐ Partially correct — ' + e + ' pts'; }
+      else { cls = 'bad'; chip = 'bad'; chipTxt = '✗ Incorrect — 0 pts'; }
+    }
+    html += '<div class="reportcard ' + cls + '"><div class="rchead"><b>Exercise ' + (p+1) + '.</b> ' + esc(ex.summary) + '<span class="statuschip ' + chip + '">' + chipTxt + '</span></div>';
+    if(S.status[idx] === 'answered' && S.graded[idx]){
+      html += '<p class="small"><b>Your answer:</b> ' + esc(S.graded[idx].yourAnswer || '(answer recorded)') + '</p>';
+      html += '<p class="small"><b>Correct answer:</b> ' + esc(S.graded[idx].correctAnswerText) + '</p>';
+      html += '<p class="small">' + ex.explainCorrect + '</p>';
+      if(ex.study){ html += '<p class="small muted"><b>Study:</b> ' + ex.study + '</p>'; }
+    } else {
+      html += '<p class="small muted">You skipped this exercise and never answered it, so it is excluded from the score: it adds no points and no penalty.</p>';
+    }
+    html += '</div>';
+  }
+  $('results-body').innerHTML = html;
+  hide('screen-exam'); hide('screen-review');
+  show('screen-results');
+  window.scrollTo(0, 0);
+  reportScore(earned, possible);
+}
+
+/* ================= Website integration (STEP 6) ================= */
+var INIT = { username: '', country: '', theme: '', locale: '' };
+
+function reportScore(pointsEarned, pointsPossible){
+  var percent = pointsPossible > 0 ? Math.round((pointsEarned / pointsPossible) * 100) : 0;
+  try {
+    parent.postMessage({
+      type: 'CYBERPULSE_SCORE',
+      topicId: EXAM.topicId,
+      batch: EXAM.batch,
+      score: pointsEarned,
+      total: pointsPossible,
+      percent: percent,
+      passed: percent >= EXAM.passMark
+    }, location.origin);
+  } catch(e) {
+    /* Opened directly rather than inside the site. Nothing to report to. */
+  }
+}
+
+function handleInitMessage(event){
+  if(!event.data){ return; }
+  if(event.data.type !== 'CYBERPULSE_INIT' && event.data.type !== 'CYBERMASTERY_INIT'){ return; }
+  INIT.username = event.data.username || '';
+  INIT.country = event.data.country || '';
+  INIT.theme = event.data.theme || '';
+  INIT.locale = event.data.locale || '';
+  /* This file ships a dark theme only; the site's light theme is not invented here. */
+}
+
+window.addEventListener('message', handleInitMessage);
+
+/* Replay handshake messages that arrived before the engine was wired up. */
+(function replayBufferedInit(){
+  try {
+    var buf = window.__cmMsgBuffer || [];
+    for(var i = 0; i < buf.length; i++){ handleInitMessage(buf[i]); }
+    window.__cmMsgBuffer = [];
+  } catch(e) { /* handshake is optional */ }
+})();
+
+/* ================= Wiring ================= */
+function initExam(){
+  S = {
+    data: EXAM.data,
+    n: EXAM.data.length,
+    order: [], cur: 0,
+    answers: {}, status: {}, graded: {}, hint: {},
+    scoreEarned: 0, scorePossible: 0,
+    timer: { left: EXAM.timerSeconds, running: false, manualPause: false, autoPause: false, expired: false },
+    sub: { left: 0, active: false },
+    reported: false
+  };
+  $('btn-start').addEventListener('click', startExam);
+  $('btn-check').addEventListener('click', onCheck);
+  $('btn-next').addEventListener('click', onNext);
+  $('btn-hint').addEventListener('click', onHint);
+  $('btn-pause').addEventListener('click', onPause);
+  $('btn-resume').addEventListener('click', onResume);
+  $('btn-skip').addEventListener('click', onSkip);
+  $('btn-pool').addEventListener('click', openReview);
+  $('btn-nav').addEventListener('click', toggleNav);
+  $('btn-review-back').addEventListener('click', function(){
+    hide('screen-review'); show('screen-exam');
+    renderCurrent(); updateHeader();
+  });
+  $('btn-review-submit').addEventListener('click', function(){
+    /* Refuse an all-skipped submission: at least one exercise must be answered */
+    var answered = 0;
+    for(var i = 0; i < S.n; i++){ if(S.status[i] === 'answered'){ answered++; } }
+    var w = $('review-warning');
+    if(answered === 0){
+      if(w){
+        w.classList.remove('hidden');
+        w.textContent = '⚠ Submit refused. All ' + S.n + ' exercises are skipped or unanswered — the exam will not report an empty score. Answer at least one exercise (use the Revise list below), then submit again.';
+      }
+      toast('⚠ Answer at least one exercise before submitting.');
+      return;
+    }
+    if(w){ w.classList.add('hidden'); w.textContent = ''; }
+    finishExam(false, true); /* explicit submit from the review screen */
+  });
+  $('btn-retake').addEventListener('click', function(){
+    startExam(); /* fresh attempt: reshuffles order, options and both pause states */
+  });
+  updateHeader();
+}
+
+document.addEventListener('DOMContentLoaded', initExam);
+
+</script>
+</body>
+</html>

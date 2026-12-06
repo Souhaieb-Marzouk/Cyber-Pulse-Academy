@@ -55,7 +55,7 @@
     /* --- identity of the deployment ------------------------------------ */
     siteName: 'Cyber Pulse Academy',
     siteTagline: 'Hands-on, extreme-difficulty cyber security study',
-    siteVersion: '1.30.0',
+    siteVersion: '1.36.0',
     catalogVersion: '1.1.0',
 
     /* --- owner values: edit these three -------------------------------- */

